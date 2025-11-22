@@ -604,7 +604,6 @@ class RouteMap extends React.Component {
             <div className="ridden-line"/> Ridden Route (click on a section to go to the blog for that day)
           </div>
           {/*<button onClick={this.toggleSatellite}>{this.state.isSatellite ? "Toggle OSM Map" : "Toggle Satellite Map"}</button>*/}
-          <link href="https://openlayers.org/en/v6.14.1/css/ol.css" rel="stylesheet"/>
           <p/>
           <div id="map" className={this.state.isFullscreen ? "divFixedClass" : ""} style={
             {

@@ -279,26 +279,6 @@
     background-color: black;
 }
 
-.satellite-toggle {
-    top: 4em;
-    left: .5em;
-}
-
-.bike-overlay-toggle {
-    top: 5.75em;
-    left: .5em;
-}
-
-.photos-toggle {
-    top: 7.5em;
-    left: .5em;
-}
-
-.fullscreen-toggle {
-    top: 15px;
-    right: 10px;
-}
-
 .planned-line {
     margin:5px 0;
     width: 55px;
@@ -384,3 +364,89 @@ p {  margin-top: 0.6em; margin-bottom: 10px!important; }
 /*    object-fit: contain;*/
 /*    max-height: 300px;  !* change this to whatever you want *!*/
 /*}*/
+
+/*
+ * ===================================================================
+ * Map Controls
+ * ===================================================================
+ */
+
+/* 1. Base styles and positioning for all control groups
+-------------------------------------------------------------------*/
+
+/* Reset default OL styles that interfere */
+#map .ol-control {
+    background-color: transparent;
+    padding: 0;
+    position: absolute;
+    left: 8px;
+    right: auto;
+}
+
+/* Unify button appearance */
+#map .ol-control button {
+    display: block;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    background-color: white;
+    border: none;
+    border-radius: 4px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+    font-size: 1.5em;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+#map .ol-control button:hover {
+    background-color: #f4f4f4;
+}
+
+
+/* 2. Vertical Layout and Spacing
+-------------------------------------------------------------------*/
+/* We manually position each control group because they use absolute positioning.
+ * The gap between buttons and from the edge is 8px.
+ * Each button is 36px high.
+ */
+
+/* Zoom Control (+/-) */
+#map .ol-zoom {
+    top: 8px;
+}
+/* Add margin between the zoom buttons */
+#map .ol-zoom button {
+    margin-bottom: 8px;
+}
+#map .ol-zoom button:last-child {
+    margin-bottom: 0;
+}
+/* Total height of .ol-zoom = 36px(+) + 8px(gap) + 36px(-) = 80px */
+
+
+/* Satellite Toggle */
+/* Top = 8px(edge) + 80px(zoom) + 8px(gap) = 96px */
+#map .satellite-toggle {
+    top: 96px;
+}
+
+/* Bike Overlay Toggle */
+/* Top = 96px(satellite) + 36px(button) + 8px(gap) = 140px */
+#map .bike-overlay-toggle {
+    top: 140px;
+}
+
+/* Fullscreen Toggle */
+/* Top = 140px(bike) + 36px(button) + 8px(gap) = 184px */
+#map .fullscreen-toggle,
+#map .ol-full-screen {
+    top: 184px;
+}
+
+/* Photos Toggle (for future use) */
+/* Top = 184px(fullscreen) + 36px(button) + 8px(gap) = 228px */
+#map .photos-toggle {
+    top: 228px;
+}
