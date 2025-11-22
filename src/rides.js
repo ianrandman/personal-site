@@ -7,6 +7,12 @@ const rides = [
     description: 'A four month trek across the US and Canada raising money for childhood cancer in memory of my cousin.',
   },
   {
+    codename: 'seattle-washington-cascades',
+    title: 'Seattle and Washington Cascades',
+    startDate: '2025-11',
+    description: 'A week-long loop through and around the Cascades and exploring Seattle.',
+  },
+  {
     codename: 'san-francisco-portland',
     title: 'San Francisco to Portland',
     startDate: '2024-11',
