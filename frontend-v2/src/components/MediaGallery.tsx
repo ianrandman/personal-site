@@ -94,11 +94,15 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const lightboxRef = useRef<HTMLDivElement | null>(null);
   const inlineTrackRef = useRef<HTMLDivElement | null>(null);
   const fsTrackRef = useRef<HTMLDivElement | null>(null);
+  const skipNextSyncTransitionRef = useRef(false);
 
   const touchRef = useRef<{
     startX: number;
     startY: number;
-    startTime: number;
+    lastX: number;
+    lastTime: number;
+    prevX: number;
+    prevTime: number;
     width: number;
     axis: 'x' | 'y' | null;
     lastOffsetX: number;
@@ -204,6 +208,10 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
 
   // Keep track transform synced when currentIndex changes via buttons/thumbnails/keys
   useEffect(() => {
+    if (skipNextSyncTransitionRef.current) {
+      skipNextSyncTransitionRef.current = false;
+      return;
+    }
     if (inlineTrackRef.current) {
       inlineTrackRef.current.style.transition = SNAP_TRANSITION;
       inlineTrackRef.current.style.transform = `translate3d(${-currentIndex * 100}%, 0, 0)`;
@@ -223,10 +231,14 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     const t = e.touches[0];
     if (!t) return;
     const width = e.currentTarget.clientWidth || 360;
+    const now = performance.now();
     touchRef.current = {
       startX: t.clientX,
       startY: t.clientY,
-      startTime: performance.now(),
+      lastX: t.clientX,
+      lastTime: now,
+      prevX: t.clientX,
+      prevTime: now,
       width,
       axis: null,
       lastOffsetX: 0,
@@ -243,6 +255,14 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     const state = touchRef.current;
     const t = e.touches[0];
     if (!state || !t) return;
+
+    const now = performance.now();
+    if (now - state.lastTime > 12) {
+      state.prevX = state.lastX;
+      state.prevTime = state.lastTime;
+      state.lastX = t.clientX;
+      state.lastTime = now;
+    }
 
     const dx = t.clientX - state.startX;
     const dy = t.clientY - state.startY;
@@ -274,8 +294,11 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
 
     const dx = t.clientX - state.startX;
     const dy = t.clientY - state.startY;
-    const elapsed = Math.max(1, performance.now() - state.startTime);
-    const velocity = Math.abs(dx) / elapsed;
+
+    // Instantaneous release velocity (px/ms) from the last ~80ms of movement
+    const dt = Math.max(8, performance.now() - state.prevTime);
+    const releaseVelocity = (t.clientX - state.prevX) / dt;
+    const absVelocity = Math.abs(releaseVelocity);
 
     if (allowSwipeDownClose && state.axis === 'y' && dy > 90) {
       exitFullscreen();
@@ -284,24 +307,39 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
 
     let nextIdx = currentIndex;
     if (state.axis === 'x') {
-      const threshold = state.width * 0.2;
-      const shouldAdvance = Math.abs(dx) > threshold || (velocity > 0.35 && Math.abs(dx) > 25);
+      const threshold = state.width * 0.25;
+      const flickLeft = releaseVelocity < -0.25 && dx < -15;
+      const flickRight = releaseVelocity > 0.25 && dx > 15;
 
-      if (shouldAdvance && dx < 0 && currentIndex < items.length - 1) {
+      if ((dx < -threshold || flickLeft) && currentIndex < items.length - 1) {
         nextIdx = currentIndex + 1;
-      } else if (shouldAdvance && dx > 0 && currentIndex > 0) {
+      } else if ((dx > threshold || flickRight) && currentIndex > 0) {
         nextIdx = currentIndex - 1;
       }
     }
 
     if (track && state.axis === 'x') {
-      // Commit current pixel position, enable transition, then animate smoothly to target
-      track.style.transition = SNAP_TRANSITION;
+      const currentX = -currentIndex * state.width + state.lastOffsetX;
+      const targetX = -nextIdx * state.width;
+      const remainingPx = Math.abs(targetX - currentX);
+
+      // Derive natural deceleration duration from remaining distance & release velocity
+      const effectiveSpeed = Math.max(0.45, absVelocity * 0.85);
+      const durationMs = Math.round(
+        Math.min(440, Math.max(180, remainingPx / effectiveSpeed)),
+      );
+      const easing =
+        absVelocity > 0.5
+          ? 'cubic-bezier(0.16, 1, 0.3, 1)' // fast flick: strong initial momentum, gentle settle
+          : 'cubic-bezier(0.25, 1, 0.5, 1)'; // gentle release: smooth ease-out
+
+      track.style.transition = `transform ${durationMs}ms ${easing}`;
       void track.offsetWidth;
-      track.style.transform = `translate3d(${-nextIdx * state.width}px, 0, 0)`;
+      track.style.transform = `translate3d(${targetX}px, 0, 0)`;
     }
 
     if (nextIdx !== currentIndex) {
+      skipNextSyncTransitionRef.current = true;
       setCurrentIndex(nextIdx);
     }
   };
