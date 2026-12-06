@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Pause, Play } from 'lucide-react';
 
 export interface MediaItem {
   original: string;
@@ -24,19 +24,21 @@ function HlsVideoPlayer({ src, poster }: { src: string; poster: string }) {
         video.play().catch(() => {});
       });
       return () => hls.destroy();
-    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    }
+    if (video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = src;
       video.play().catch(() => {});
     }
+    return undefined;
   }, [started, src]);
 
   if (!started) {
     return (
-      <div className="relative w-full flex items-center justify-center bg-black" style={{ minHeight: 360 }}>
+      <div className="relative w-full flex items-center justify-center">
         <img
           src={poster}
           alt="Video thumbnail"
-          className="max-h-[520px] w-auto object-contain"
+          className="w-full max-h-[60vh] object-contain block"
           loading="lazy"
         />
         <button
@@ -54,7 +56,7 @@ function HlsVideoPlayer({ src, poster }: { src: string; poster: string }) {
       ref={videoRef}
       controls
       playsInline
-      className="w-full max-h-[520px] bg-black"
+      className="w-full max-h-[60vh] bg-black block"
     />
   );
 }
@@ -62,11 +64,28 @@ function HlsVideoPlayer({ src, poster }: { src: string; poster: string }) {
 export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const thumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     setCurrentIndex(0);
+    setPlaying(false);
   }, [items]);
+
+  const prev = useCallback(() => {
+    setCurrentIndex((i) => (i > 0 ? i - 1 : items.length - 1));
+  }, [items.length]);
+
+  const next = useCallback(() => {
+    setCurrentIndex((i) => (i < items.length - 1 ? i + 1 : 0));
+  }, [items.length]);
+
+  useEffect(() => {
+    if (!playing || items.length <= 1) return undefined;
+    const timer = window.setInterval(next, 3000);
+    return () => window.clearInterval(timer);
+  }, [playing, items.length, next]);
 
   useEffect(() => {
     const activeThumb = thumbRefs.current[currentIndex];
@@ -75,23 +94,59 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     }
   }, [currentIndex]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (e.key === 'ArrowLeft') prev();
+      else if (e.key === 'ArrowRight') next();
+      else if (e.key === 'Escape' && fullscreen) setFullscreen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [prev, next, fullscreen]);
+
   if (items.length === 0) return null;
   const current = items[currentIndex] || items[0];
 
-  const prev = () => setCurrentIndex((i) => (i > 0 ? i - 1 : items.length - 1));
-  const next = () => setCurrentIndex((i) => (i < items.length - 1 ? i + 1 : 0));
-
   return (
-    <div className={fullscreen ? 'divFixedClass flex flex-col justify-center p-4' : 'w-full'}>
-      <div className="relative bg-black flex items-center justify-center overflow-hidden" style={{ minHeight: 360 }}>
+    <div
+      className={
+        fullscreen ? 'divFixedClass flex flex-col justify-between p-4' : 'w-full select-none'
+      }
+    >
+      <div
+        className={`relative flex items-center justify-center overflow-hidden ${
+          fullscreen ? 'flex-1 bg-black' : 'bg-[#f8f8f8]'
+        }`}
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(e) => {
+          if (touchStartX.current === null) return;
+          const delta = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
+          touchStartX.current = null;
+          if (Math.abs(delta) > 40) {
+            if (delta > 0) prev();
+            else next();
+          }
+        }}
+      >
         {current.embedUrl ? (
-          <HlsVideoPlayer key={current.embedUrl} src={current.embedUrl} poster={current.original} />
+          <HlsVideoPlayer
+            key={`${currentIndex}-${current.embedUrl}`}
+            src={current.embedUrl}
+            poster={current.original}
+          />
         ) : (
           <img
             src={current.original}
             alt=""
             loading="lazy"
-            className={fullscreen ? 'max-h-[82vh] w-auto object-contain' : 'max-h-[520px] w-auto object-contain'}
+            className={
+              fullscreen
+                ? 'max-h-[calc(100vh-130px)] w-auto max-w-full object-contain block'
+                : 'w-full max-h-[60vh] object-contain block'
+            }
           />
         )}
 
@@ -99,33 +154,46 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
           <>
             <button
               type="button"
-              aria-label="Previous media"
+              aria-label="Previous slide"
               onClick={prev}
-              className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/75 text-white p-2 rounded-full border-0 cursor-pointer"
+              className="gallery-icon-btn left-2 top-1/2 -translate-y-1/2"
             >
-              <ChevronLeft size={24} />
+              <ChevronLeft size={32} />
             </button>
             <button
               type="button"
-              aria-label="Next media"
+              aria-label="Next slide"
               onClick={next}
-              className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/75 text-white p-2 rounded-full border-0 cursor-pointer"
+              className="gallery-icon-btn right-2 top-1/2 -translate-y-1/2"
             >
-              <ChevronRight size={24} />
+              <ChevronRight size={32} />
             </button>
           </>
         )}
 
-        <button
-          type="button"
-          aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-          onClick={() => setFullscreen((f) => !f)}
-          className="absolute right-3 top-3 bg-black/50 hover:bg-black/75 text-white p-2 rounded border-0 cursor-pointer"
-        >
-          {fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-        </button>
+        <div className="absolute top-0 right-0 flex items-center gap-1 p-2">
+          {items.length > 1 && (
+            <button
+              type="button"
+              aria-label={playing ? 'Pause slideshow' : 'Play slideshow'}
+              onClick={() => setPlaying((p) => !p)}
+              className="gallery-icon-btn !static"
+            >
+              {playing ? <Pause size={20} /> : <Play size={20} />}
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            onClick={() => setFullscreen((f) => !f)}
+            className="gallery-icon-btn !static"
+          >
+            {fullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
+          </button>
+        </div>
       </div>
 
+      {/* Uniform 69px height, aspect-ratio preserved, no letterboxing, visible horizontal scrollbar */}
       <div className="image-gallery-thumbnails">
         {items.map((item, idx) => (
           <button
@@ -135,20 +203,16 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
             }}
             type="button"
             onClick={() => setCurrentIndex(idx)}
+            className="gallery-thumb-btn"
             style={{
-              height: '69px',
-              flex: '0 0 auto',
-              padding: 0,
-              border: idx === currentIndex ? '3px solid #2e59ba' : '3px solid transparent',
-              background: 'transparent',
-              cursor: 'pointer',
+              border: idx === currentIndex ? '4px solid #337ab7' : '4px solid transparent',
             }}
           >
             <img
               src={item.thumbnail}
               alt=""
               loading="lazy"
-              style={{ height: '100%', width: 'auto', display: 'block', objectFit: 'cover' }}
+              style={{ height: '69px', width: 'auto', display: 'block' }}
             />
           </button>
         ))}

@@ -1,36 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import Map from 'ol/Map';
-import View from 'ol/View';
-import TileLayer from 'ol/layer/Tile';
-import { FullScreen, Zoom } from 'ol/control';
 import { extend } from 'ol/extent';
-import { Vector as SourceVector, XYZ } from 'ol/source';
-import { KML, Polyline } from 'ol/format';
+import { Polyline } from 'ol/format';
 import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';
-import VectorImageLayer from 'ol/layer/VectorImage';
+import { Vector as SourceVector } from 'ol/source';
 import { Feature } from 'ol';
 import { Point } from 'ol/geom';
 import { fromLonLat } from 'ol/proj';
 import { Icon, Stroke, Style } from 'ol/style';
-import { defaults, PinchRotate } from 'ol/interaction';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Map as MapIcon } from 'lucide-react';
 
 import MainLayout from '../layouts/MainLayout';
 import MediaGallery, { type MediaItem } from '../components/MediaGallery';
+import RideMap, { type RideMapContext } from '../components/RideMap';
 import NotFoundPage from './NotFoundPage';
 import type { Ride } from '../data/rides';
-import { BACKEND_API_BASE_URL, fetchBackend, isIOS } from '../lib/config';
-import {
-  createBikeOverlayControl,
-  createFullscreenControl,
-  createPhotosControl,
-  createSatelliteControl,
-} from '../lib/controls';
-import DblClickDragZoom from '../lib/DblClickDragZoom';
+import { BACKEND_API_BASE_URL, fetchBackend } from '../lib/config';
 
 interface StravaMedia {
   order_num: number;
@@ -62,46 +50,21 @@ export default function BlogPage({ ride }: { ride: Ride }) {
   const [activityNum, setActivityNum] = useState<number>(0);
   const [mediaItems, setMediaItems] = useState<MediaItem[] | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const activitiesRef = useRef<StravaActivity[] | null>(null);
   const scrollStateRef = useRef<{ id: string; offset: number } | null>(null);
   const stravaIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const displayPhotosRef = useRef(true);
 
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<Map | null>(null);
-  const layersRef = useRef<{
-    backgroundLayer: TileLayer<XYZ>;
-    routeLayer: VectorImageLayer<VectorSource>;
+  const mapLayersRef = useRef<{
+    ctx: RideMapContext;
     currentRouteVector: VectorLayer<VectorSource>;
     startLayer: VectorLayer<SourceVector>;
     endLayer: VectorLayer<SourceVector>;
     photoLayers: VectorLayer<SourceVector>[];
   } | null>(null);
-  const isSatelliteRef = useRef(false);
-  const bikeOverlayRef = useRef(false);
-  const displayPhotosRef = useRef(true);
 
-  useEffect(() => {
-    const osmSource = new XYZ({
-      url: 'https://mt0.google.com/vt/lyrs=m&hl=en&x={x}&y={y}&z={z}&s=Ga',
-      maxZoom: 22,
-    });
-    const satelliteSource = new XYZ({
-      url: 'https://mt0.google.com/vt/lyrs=y&hl=en&x={x}&y={y}&z={z}&s=Ga',
-      maxZoom: 19,
-    });
-
-    const backgroundLayer = new TileLayer({ source: osmSource, zIndex: 0 });
-    const routeLayer = new VectorImageLayer({
-      source: new VectorSource({
-        url: `${BACKEND_API_BASE_URL}/static/kmls/${ride.codename}.kml`,
-        format: new KML({ extractStyles: false }),
-      }),
-      style: new Style({
-        stroke: new Stroke({ width: 3, color: 'red', lineDash: [5, 5] }),
-      }),
-    });
+  const handleMapReady = useCallback((ctx: RideMapContext) => {
     const currentRouteVector = new VectorLayer({
       source: new VectorSource({ features: [] }),
       style: new Style({ stroke: new Stroke({ width: 4, color: 'blue' }) }),
@@ -128,66 +91,18 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       zIndex: 3,
     });
 
-    layersRef.current = {
-      backgroundLayer,
-      routeLayer,
+    ctx.map.addLayer(currentRouteVector);
+    ctx.map.addLayer(startLayer);
+    ctx.map.addLayer(endLayer);
+
+    mapLayersRef.current = {
+      ctx,
       currentRouteVector,
       startLayer,
       endLayer,
       photoLayers: [],
     };
-
-    const map = new Map({
-      layers: [],
-      view: new View({
-        center: [0, 0],
-        zoom: 2,
-        enableRotation: false,
-        smoothResolutionConstraint: false,
-      }),
-      controls: [
-        new Zoom(),
-        createSatelliteControl(() => {
-          isSatelliteRef.current = !isSatelliteRef.current;
-          backgroundLayer.setSource(isSatelliteRef.current ? satelliteSource : osmSource);
-        }),
-        createBikeOverlayControl(() => {
-          bikeOverlayRef.current = !bikeOverlayRef.current;
-          const suffix = bikeOverlayRef.current ? ',bike' : '';
-          osmSource.setUrl(`https://mt0.google.com/vt/lyrs=m${suffix}&hl=en&x={x}&y={y}&z={z}&s=Ga`);
-          satelliteSource.setUrl(
-            `https://mt0.google.com/vt/lyrs=y${suffix}&hl=en&x={x}&y={y}&z={z}&s=Ga`,
-          );
-        }),
-        createPhotosControl(() => {
-          displayPhotosRef.current = !displayPhotosRef.current;
-          layersRef.current?.photoLayers.forEach((pl) => pl.setVisible(displayPhotosRef.current));
-        }),
-        isIOS()
-          ? createFullscreenControl(() => {
-              setIsFullscreen((prev) => !prev);
-              setTimeout(() => mapRef.current?.updateSize(), 0);
-            })
-          : new FullScreen(),
-      ],
-      interactions: defaults().extend([new DblClickDragZoom()]),
-    });
-
-    const pinchRotate = map
-      .getInteractions()
-      .getArray()
-      .find((i) => i instanceof PinchRotate);
-    pinchRotate?.setActive(false);
-
-    if (mapContainerRef.current) {
-      map.setTarget(mapContainerRef.current);
-    }
-    mapRef.current = map;
-
-    return () => {
-      map.setTarget(undefined);
-    };
-  }, [ride.codename]);
+  }, []);
 
   const applyActivityToView = useCallback((activity: StravaActivity) => {
     const sortedMedia = [...(activity.media || [])].sort((a, b) => a.order_num - b.order_num);
@@ -209,27 +124,19 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       }
     }
 
-    const map = mapRef.current;
-    const layers = layersRef.current;
-    if (!map || !layers || !activity.polyline) return;
+    const refs = mapLayersRef.current;
+    if (!refs || !activity.polyline) return;
 
-    layers.photoLayers.forEach((pl) => map.removeLayer(pl));
-    layers.photoLayers = [];
-
-    map.setLayers([
-      layers.backgroundLayer,
-      layers.currentRouteVector,
-      layers.startLayer,
-      layers.endLayer,
-      layers.routeLayer,
-    ]);
+    const { ctx, currentRouteVector, startLayer, endLayer } = refs;
+    refs.photoLayers.forEach((pl) => ctx.map.removeLayer(pl));
+    refs.photoLayers = [];
 
     const startCoords = [...(JSON.parse(activity.start_latlng) as [number, number])].reverse();
     const endCoords = [...(JSON.parse(activity.end_latlng) as [number, number])].reverse();
-    layers.startLayer.setSource(
+    startLayer.setSource(
       new SourceVector({ features: [new Feature({ geometry: new Point(fromLonLat(startCoords)) })] }),
     );
-    layers.endLayer.setSource(
+    endLayer.setSource(
       new SourceVector({ features: [new Feature({ geometry: new Point(fromLonLat(endCoords)) })] }),
     );
 
@@ -237,7 +144,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       dataProjection: 'EPSG:4326',
       featureProjection: 'EPSG:3857',
     });
-    layers.currentRouteVector.setSource(
+    currentRouteVector.setSource(
       new VectorSource({ features: [new Feature({ type: 'route', geometry: riddenRoute })] }),
     );
 
@@ -253,17 +160,15 @@ export default function BlogPage({ ride }: { ride: Ride }) {
         zIndex: 2,
         visible: displayPhotosRef.current,
       });
-      map.addLayer(photoLayer);
+      ctx.map.addLayer(photoLayer);
       const photoExtent = photoLayer.getSource()?.getExtent();
-      if (photoExtent) {
-        extend(extent, photoExtent);
-      }
-      layers.photoLayers.push(photoLayer);
+      if (photoExtent) extend(extent, photoExtent);
+      refs.photoLayers.push(photoLayer);
     });
 
-    map.getView().fit(extent);
-    const z = map.getView().getZoom();
-    if (z !== undefined) map.getView().setZoom(z - 0.5);
+    ctx.map.getView().fit(extent);
+    const z = ctx.map.getView().getZoom();
+    if (z !== undefined) ctx.map.getView().setZoom(z - 0.5);
   }, []);
 
   const loadActivityDetails = useCallback(
@@ -310,7 +215,6 @@ export default function BlogPage({ ride }: { ride: Ride }) {
         if (cancelled) return;
         activitiesRef.current = list;
         setActivities(list);
-
         if (list.length === 0) return;
 
         const stateNum = (location.state as { activity_num?: number } | null)?.activity_num;
@@ -326,8 +230,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
           initialIndex = found;
         }
 
-        const shouldReplace = id === undefined;
-        if (shouldReplace) {
+        if (id === undefined) {
           navigate(`/rides/${ride.codename}/blog/${list[initialIndex].id}`, { replace: true });
         }
         loadActivityDetails(initialIndex, list);
@@ -340,7 +243,6 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ride.codename]);
 
-  // Sync browser Back/Forward when `:id` param changes
   useEffect(() => {
     const list = activitiesRef.current;
     if (!list || list.length === 0 || id === undefined) return;
@@ -350,15 +252,12 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     }
   }, [id, activityNum, loadActivityDetails]);
 
-  // Restore scroll position relative to clicked Prev/Next button
   useEffect(() => {
     if (!scrollStateRef.current) return;
     const { id: btnId, offset } = scrollStateRef.current;
     scrollStateRef.current = null;
     const el = document.getElementById(btnId);
-    if (el) {
-      window.scrollTo(0, el.offsetTop - offset);
-    }
+    if (el) window.scrollTo(0, el.offsetTop - offset);
   }, [activityNum]);
 
   if (notFound) return <NotFoundPage />;
@@ -370,7 +269,12 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       if (btnId !== '1') return null;
       return (
         <Link to={`/rides/${ride.codename}/route-map`} style={{ borderBottom: 0 }}>
-          <button type="button" id={btnId} className="legacy-btn inline-flex items-center gap-1">
+          <button
+            type="button"
+            id={btnId}
+            className="legacy-btn inline-flex items-center gap-1"
+            style={{ marginLeft: 0 }}
+          >
             <MapIcon size={14} /> Route
           </button>
         </Link>
@@ -390,7 +294,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     };
 
     return (
-      <div className="flex flex-wrap gap-2">
+      <div>
         <a
           style={{ borderBottom: 0 }}
           href={
@@ -400,7 +304,13 @@ export default function BlogPage({ ride }: { ride: Ride }) {
           }
           onClick={hasPrev ? (e) => handleStep(e, activityNum - 1) : undefined}
         >
-          <button id={btnId} type="button" className="legacy-btn" disabled={!hasPrev}>
+          <button
+            id={btnId}
+            type="button"
+            className="legacy-btn"
+            style={{ marginLeft: 0 }}
+            disabled={!hasPrev}
+          >
             Previous
           </button>
         </a>
@@ -512,11 +422,14 @@ export default function BlogPage({ ride }: { ride: Ride }) {
               <br />
               <div className="ridden-line" /> Current Activity Route
             </div>
-            <div
-              id="map"
-              ref={mapContainerRef}
-              className={isFullscreen ? 'divFixedClass' : ''}
-              style={{ width: '100%', height: isFullscreen ? '100vh' : '70vh' }}
+            <RideMap
+              kmlUrl={`${BACKEND_API_BASE_URL}/static/kmls/${ride.codename}.kml`}
+              showPhotosToggle
+              onTogglePhotos={(visible) => {
+                displayPhotosRef.current = visible;
+                mapLayersRef.current?.photoLayers.forEach((pl) => pl.setVisible(visible));
+              }}
+              onMapReady={handleMapReady}
             />
             <hr />
             <iframe
@@ -532,6 +445,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="button"
+                  style={{ marginLeft: 0 }}
                   href={`https://www.strava.com/activities/${currentActivity.id}`}
                 >
                   View on Strava

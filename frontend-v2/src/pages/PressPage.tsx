@@ -28,13 +28,13 @@ export default function PressPage() {
                   window.open(article.url, '_blank', 'noopener,noreferrer');
                 }
               }}
-              className="border border-[#f4f4f4] rounded-md overflow-hidden cursor-pointer bg-[#f4f4f4]"
+              className="border border-[#f4f4f4] rounded-[0.375rem] overflow-hidden cursor-pointer bg-[#f4f4f4]"
             >
               <img
                 src={article.image_url}
                 alt={article.title}
                 loading="lazy"
-                className="w-full max-h-[420px] object-cover block"
+                className="w-full h-auto block"
                 onError={(e) => {
                   if (
                     article.image_archive_url &&
@@ -45,11 +45,21 @@ export default function PressPage() {
                 }}
               />
               <div className="p-4 bg-[#f4f4f4]">
-                <p className="font-bold text-lg text-[#3c3b3b] m-0">{article.title}</p>
+                <p
+                  className="font-bold text-[#3c3b3b] m-0"
+                  style={{ fontSize: '1.25rem', lineHeight: 1.25 }}
+                >
+                  {article.title}
+                </p>
                 {article.subtitle && (
-                  <p className="text-sm text-[#646464] m-0 mt-1">{article.subtitle}</p>
+                  <p
+                    className="text-[#646464] m-0 mt-1"
+                    style={{ fontSize: '1rem', lineHeight: 1.35 }}
+                  >
+                    {article.subtitle}
+                  </p>
                 )}
-                <p className="text-sm text-[#646464] mt-2 mb-3">
+                <p className="text-[#646464] mt-2 mb-3">
                   {article.organization}
                   <br />
                   {new Date(article.date).toDateString()}
@@ -81,6 +91,7 @@ export default function PressPage() {
                   target="_blank"
                   rel="noreferrer"
                   className="button"
+                  style={{ marginLeft: 0 }}
                   onClick={(e) => e.stopPropagation()}
                 >
                   See the news

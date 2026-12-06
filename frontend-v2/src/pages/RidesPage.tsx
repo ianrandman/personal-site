@@ -20,7 +20,7 @@ export default function RidesPage() {
           {rides.map((ride) => (
             <div
               key={ride.codename}
-              className="relative overflow-hidden border border-[#f4f4f4] rounded-md bg-black"
+              className="relative overflow-hidden border border-[#f4f4f4] rounded-[0.375rem] bg-black"
             >
               <Link
                 to={`/rides/${ride.codename}/blog`}
@@ -31,7 +31,7 @@ export default function RidesPage() {
                   <img
                     src={assetUrl(`/images/ride_images/${ride.codename}.jpg`)}
                     alt={ride.title}
-                    className="w-full h-64 object-cover block"
+                    className="w-full h-auto block"
                     loading="lazy"
                   />
                 </div>
@@ -48,8 +48,18 @@ export default function RidesPage() {
                     )}
                   </div>
                   <div className="text-[#e7e7e7]">
-                    <p className="font-bold text-lg leading-snug m-0 text-[#e7e7e7]">{ride.title}</p>
-                    <p className="text-sm m-0 mt-1 text-[#e7e7e7]">{ride.description}</p>
+                    <p
+                      className="font-bold m-0 text-[#e7e7e7]"
+                      style={{ fontSize: '1.25rem', lineHeight: 1.2 }}
+                    >
+                      {ride.title}
+                    </p>
+                    <p
+                      className="m-0 mt-1 text-[#e7e7e7]"
+                      style={{ fontSize: '1rem', lineHeight: 1.35 }}
+                    >
+                      {ride.description}
+                    </p>
                   </div>
                 </div>
               </Link>

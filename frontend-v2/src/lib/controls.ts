@@ -2,7 +2,7 @@ import { Control } from 'ol/control';
 
 interface ControlOptions {
   target?: HTMLElement | string;
-  parentFn: () => void;
+  parentFn: () => boolean | void;
 }
 
 function createToggleControl(
@@ -25,11 +25,20 @@ function createToggleControl(
     target: options.target,
   });
 
-  button.addEventListener('click', () => options.parentFn(), false);
+  button.addEventListener(
+    'click',
+    () => {
+      const active = options.parentFn();
+      if (typeof active === 'boolean') {
+        element.classList.toggle('is-active', active);
+      }
+    },
+    false,
+  );
   return control;
 }
 
-export function createSatelliteControl(parentFn: () => void) {
+export function createSatelliteControl(parentFn: () => boolean | void) {
   return createToggleControl(
     'satellite-toggle',
     String.fromCodePoint(0x1f6f0, 0xfe0f),
@@ -38,16 +47,16 @@ export function createSatelliteControl(parentFn: () => void) {
   );
 }
 
-export function createBikeOverlayControl(parentFn: () => void) {
+export function createBikeOverlayControl(parentFn: () => boolean | void) {
   return createToggleControl('bike-overlay-toggle', '&#x1f6b2;', 'Toggle Bike Overlay', {
     parentFn,
   });
 }
 
-export function createFullscreenControl(parentFn: () => void) {
+export function createFullscreenControl(parentFn: () => boolean | void) {
   return createToggleControl('fullscreen-toggle', '&#x2922;', 'Toggle Fullscreen', { parentFn });
 }
 
-export function createPhotosControl(parentFn: () => void) {
+export function createPhotosControl(parentFn: () => boolean | void) {
   return createToggleControl('photos-toggle', '&#x1F4F7;', 'Toggle Photos on Map', { parentFn });
 }
