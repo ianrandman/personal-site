@@ -473,12 +473,29 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
       track.style.transition = `transform ${durationMs}ms ${easing}`;
       void track.offsetWidth;
       track.style.transform = `translate3d(${targetX}px, 0, 0)`;
+
+      const onEnd = () => {
+        track.removeEventListener('transitionend', onEnd);
+        track.style.transition = 'none';
+        track.style.transform = `translate3d(${-nextIdx * 100}%, 0, 0)`;
+      };
+      track.addEventListener('transitionend', onEnd, { once: true });
     }
 
     if (nextIdx !== currentIndex) {
       skipNextSyncTransitionRef.current = true;
       resetZoom();
       setCurrentIndex(nextIdx);
+    }
+  };
+
+  const handleTouchCancel = (track: HTMLDivElement | null) => {
+    touchRef.current = null;
+    pinchRef.current = null;
+    setIsPinching(false);
+    if (track) {
+      track.style.transition = SNAP_TRANSITION;
+      track.style.transform = `translate3d(${-currentIndex * 100}%, 0, 0)`;
     }
   };
 
@@ -549,6 +566,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
           onTouchStart={(e) => handleTouchStart(e, inlineTrackRef.current)}
           onTouchMove={(e) => handleTouchMove(e, inlineTrackRef.current)}
           onTouchEnd={(e) => handleTouchEnd(e, inlineTrackRef.current, false)}
+          onTouchCancel={() => handleTouchCancel(inlineTrackRef.current)}
         >
           {renderSlideTrack(false, inlineTrackRef)}
 
@@ -653,6 +671,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
           onTouchStart={(e) => handleTouchStart(e, fsTrackRef.current, true)}
           onTouchMove={(e) => handleTouchMove(e, fsTrackRef.current, true)}
           onTouchEnd={(e) => handleTouchEnd(e, fsTrackRef.current, true)}
+          onTouchCancel={() => handleTouchCancel(fsTrackRef.current)}
           onDoubleClick={(e) => {
             e.stopPropagation();
             if (zoomScale > 1) resetZoom();
@@ -676,6 +695,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
               <div
                 className="absolute top-0 left-0 right-0 flex items-center justify-between px-4 py-2.5 bg-gradient-to-b from-black/75 to-transparent"
                 onClick={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
               >
                 <span className="text-white/95 text-sm font-medium">
                   {currentIndex + 1} / {items.length}
@@ -715,6 +735,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
                   <button
                     type="button"
                     aria-label="Previous slide"
+                    onTouchStart={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
                       prev();
@@ -726,6 +747,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
                   <button
                     type="button"
                     aria-label="Next slide"
+                    onTouchStart={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
                       next();
@@ -741,6 +763,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
                 <div
                   className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent pt-4 pb-2 px-3"
                   onClick={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
                 >
                   <div className="image-gallery-thumbnails justify-start sm:justify-center">
                     {items.map((item, idx) => {
