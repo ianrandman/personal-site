@@ -16,7 +16,7 @@ export default function RidesPage() {
           </div>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4">
           {rides.map((ride) => (
             <div
               key={ride.codename}
