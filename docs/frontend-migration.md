@@ -90,20 +90,20 @@ These behaviors were intentionally built over 219 commits in `ianrandman/persona
 
 | Route / Area | Legacy File | `frontend-v2/` File | Status |
 | :--- | :--- | :--- | :--- |
-| App Router & Shell | `src/App.js`, `src/layouts/Main.js` | `src/App.tsx`, `src/layouts/MainLayout.tsx` | Planned |
-| Navigation & Mobile Drawer | `Navigation.js`, `Hamburger.js` | `src/components/Navigation.tsx` | Planned |
-| Sidebar & Contact Icons | `SideBar.js`, `ContactIcons.js` | `src/components/SideBar.tsx`, `ContactIcons.tsx` | Planned |
-| Home (`/`) | `src/pages/Index.js` | `src/pages/HomePage.tsx` | Planned |
-| About (`/about`) | `src/pages/About.js` | `src/pages/AboutPage.tsx` | Planned |
-| Rides (`/rides`) | `src/pages/Rides.js` | `src/pages/RidesPage.tsx` | Planned |
-| RouteMap (`/rides/:codename/route-map`) | `src/pages/RouteMap.js`, `DblClickDragZoom.js` | `src/pages/RouteMapPage.tsx`, `src/lib/DblClickDragZoom.ts` | Planned |
-| Blog (`/rides/:codename/blog/:id?`) | `src/pages/Blog.js` | `src/pages/BlogPage.tsx` | Planned |
-| Resume (`/resume`) | `src/pages/Resume.js` | `src/pages/ResumePage.tsx` | Planned |
-| Press (`/press`) | `src/pages/Press.js` | `src/pages/PressPage.tsx` | Planned |
-| Contact (`/contact`) | `src/pages/Contact.js` | `src/pages/ContactPage.tsx` | Planned |
-| Fundraiser (`/fundraiser`) | `src/pages/Fundraiser.js` | `src/pages/FundraiserPage.tsx` | Planned |
-| Admin (`/admin`) | `src/pages/Admin.js` | `src/pages/AdminPage.tsx` | Planned |
-| 404 (`*`) | `src/pages/NotFound.js` | `src/pages/NotFoundPage.tsx` | Planned |
+| App Router & Shell | `src/App.js`, `src/layouts/Main.js` | `src/App.tsx`, `src/layouts/MainLayout.tsx` | Implemented |
+| Navigation & Mobile Drawer | `Navigation.js`, `Hamburger.js` | `src/components/Navigation.tsx` | Implemented |
+| Sidebar & Contact Icons | `SideBar.js`, `ContactIcons.js` | `src/components/SideBar.tsx`, `ContactIcons.tsx` | Implemented |
+| Home (`/`) | `src/pages/Index.js` | `src/pages/HomePage.tsx` | Implemented |
+| About (`/about`) | `src/pages/About.js` | `src/pages/AboutPage.tsx` | Implemented |
+| Rides (`/rides`) | `src/pages/Rides.js` | `src/pages/RidesPage.tsx` | Implemented |
+| RouteMap (`/rides/:codename/route-map`) | `src/pages/RouteMap.js`, `DblClickDragZoom.js` | `src/pages/RouteMapPage.tsx`, `src/lib/DblClickDragZoom.ts` | Implemented |
+| Blog (`/rides/:codename/blog/:id?`) | `src/pages/Blog.js` | `src/pages/BlogPage.tsx` | Implemented |
+| Resume (`/resume`) | `src/pages/Resume.js` | `src/pages/ResumePage.tsx` | Implemented |
+| Press (`/press`) | `src/pages/Press.js` | `src/pages/PressPage.tsx` | Implemented |
+| Contact (`/contact`) | `src/pages/Contact.js` | `src/pages/ContactPage.tsx` | Implemented |
+| Fundraiser (`/fundraiser`) | `src/pages/Fundraiser.js` | `src/pages/FundraiserPage.tsx` | Implemented |
+| Admin (`/admin`) | `src/pages/Admin.js` | `src/pages/AdminPage.tsx` | Implemented |
+| 404 (`*`) | `src/pages/NotFound.js` | `src/pages/NotFoundPage.tsx` | Implemented |
 
 ---
 

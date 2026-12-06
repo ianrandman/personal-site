@@ -1,0 +1,31 @@
+const imageUrls = [
+  'https://lh3.googleusercontent.com/pw/ADCreHd5Rg90tx_-OFRg75t7tkYjaGeER5NGz2fZOZNtO4ZBOxtvtE2NpJ761qKV8vynudleQgxsJHDOKPLjF3TQ_D1Bvm6VNVWaqP9DcLZBHqDNZ9qc3Aaw=w644-h859-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLWEPrk22dVj_aV6__iiEIHwjUP3CMiW-0uFuk2ZEHnXOBNNHdAYP5jC0Oe4GKsp5YvyDl7suCvzinX-91RDvoJCgvZk1bgnZgXkzJeUetBFVhKlNY2IiKAUbMOO4oFyO9G1-KcvwMV5rvToRxGlmntCLg=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLVS2OVh9ecgLCn7fhIs7EOPjAYxna9ZTCenn3NHLw4G67F-Tic-FDHcAuHBqDMJjWqKPuroxWE7537fKoEKD5dGzvA28m_U4-3t-6RzTy6OuMeST7sx2KMQMt7iv4WPEH7YuGyKcTG69WFLLt8quLzRCw=w418-h903-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLXjTOUEFRiQ7_NqNtlFJ9LDb6M2suyk1iQt1_KPwnGT_KYVEm8PQOylnM5pPyQ59U5aA6mXy3rbP4mt63UgkNtTF317tqyi6bN3i9gh0DrEy2HdAN39syXOE_oXjtqLGIcBt-QeKauQzyzEJlUx0_mPJg=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLVrCt5LMzDNln3g3Br1myoZjoL-1M7svnRgGlHuhvVWmTvQu1Ti_VeMxoHCcG54xuHUS_8E-ePG8pq2w9CPhrddOzBz3d5dTQT1WptO83Da_WOXv_jXrH3XIqP6OVZFJHrV7BgD9418f0jwvnFl9ZUYQA=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLVXpkkRs533xT0bb4dd_GD1pqe4Fv6Qi-4wRLG7ruJYk5ch6XbDfKrOwf0aJin4sT1D8abOudqRaWwwIVFw_JWq4hIrxYW5NsgkKFSsAQgRa-X9NIffeWDovvbvypDsiI--SbVgPbbA_m-bVQ_vLy4NJA=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLW4ne9Gw7gpYBEq52WIMjL8M7R4eV6U6d3xHBkdJHP9FIZre-PGL4fgNSeA07uMzF4MBcWeJ4pKkkIZYcgIeYo5lPz1Hymsvvhc-sbqbtr5NqWdE4bCKqhLv0RzxedT8c-mbbZvMOF-2_LQlmmmjuXNaw=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLWPNLMzJzQzqvuuE33EiEu3HsT-juJNdJopLazG3hx7saptuYomagCtU-xogEyAteWJC6XGLaZNiYUqylA1kBsI2uGUHmkS5lg1miOldydGmWjpulkrOgFXOj7hEAuSopJIDF5Fqa6dq5yiDJr6W5pFTg=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLXBXMe6pqHSugggLivktYKwIAxK532aanP5PW3ZtYDCrXLI6fOcglUSk1yvOQahTmpwoV2tbMilcsfwWiCvGwQfLgiibkJ1zdBiHQ6NyYoweJ4GcgQaY7okIvn8lFZPzaZrnJKTimVqjhGyDrHHQk3V-A=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLVN4oTGvZvMGTMQ3g7n0U1QQPeYxfR_u4IK3kJCxExxcHq7Fcw8Y2fIV9Rvv3Q6Mn6me9Yg8Zrr1nthwfBVs3UR6nsb_yHLBa35XfqDyefPS9yYSXOxV7RA4aHO3qsmJenpon-_hXeSbu0ZYFKiA8GepQ=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLV9siYVYbZxZiKtQY12UHUUrlqv3em1gvnBHOiF1y_dhAXxkJzLtVChGAzR9Y7QxLMpRe2CS7L2264FMJsQgbrhiZeJo-RuDcCxwaGH5iqu5YzF8c1CCjkx6a9C-W7eHo6K7T83pw8OXPmSpy_K6Bu9xA=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLUdUXC2XqgMKXB-T_I-9p1KJippxrUYAl8KKGWpFqWwQTL-NDW9nx7tKPMGwfvj2lzah90EE0uX4Gn6mBj8weTGeqw61uhXXXcDnwbXKJ7zWOoURiCiXSoqaHj5BiA-tk0Qp5IbFhZ5M-gIxm6MTR6H0A=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLXCn4V2PkFWGYa7noshqVJRszY5l0vK1_-XtaLSXhjlpaqxeWqgWsvvYsF__Ay8C0NEW1OqgyC72iCvZleVSqqbuQvStfvjmXq6LQiI_Y7rMzvtgBJkfhij0auE2wLw1V5kC9Ml6rUwh-U_5DXQw1w3Pw=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLW9Hl4bboxVWrDKQogOB4-BNouG_e0TfUDxuDF6LeDL6yh0fmdTh7XyemDiSKZIIdslpHKDO6NoQIlmAq8t8TTZbFlN6qFuv2EMrkjYAJ4UaFR15XxsGE8CR-C4lFf9fcSJ9T9Zqk-TEKYmLsMONUIsKw=w443-h903-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLVeLFaIkXmwA2nj8mprxrsm28j-mpoV_S5L22bgVERZI_gUHsy3ThtPRRY22jICP5NBtUNMDC7hktsTeBKAkiF74Rv_H4rUOii6csG2MtbDrN909kuWlmH-4m2xxjfo8GNbcvMH-_6iHf-pNEOH1EyVGw=w993-h745-no',
+  'https://lh3.googleusercontent.com/pw/AM-JKLUXeUZk6Zk2NTKpxgbxACinZLxxsYZ3N0PeAiZQ0Ons1XaYwmn_qtWOpJteOzAj7YhWJxpiS20ivHLoXiWvNh4XG6tma-_MFdwHHWUrfpZ8sSlvzTVPO1P_u3voFnQ_oN37Tse86KJW6k-uqGV4Ldp1KA=s903-no',
+];
+
+function extractWidthHeight(url: string) {
+  const match = url.match(/=w(\d+)-h(\d+)/);
+  if (match) {
+    return { width: parseInt(match[1], 10), height: parseInt(match[2], 10) };
+  }
+  return { width: 500, height: 500 };
+}
+
+export const aboutPhotos = imageUrls.map((src) => ({
+  src,
+  ...extractWidthHeight(src),
+}));

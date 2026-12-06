@@ -1,0 +1,716 @@
+@import "tailwindcss";
+@import "ol/ol.css";
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    padding-top: 3.5em;
+    background: #f4f4f4;
+    color: #646464;
+    font-family: "Source Sans Pro", Helvetica, sans-serif;
+    font-size: 14pt;
+    font-weight: 400;
+    line-height: 1.75;
+    -webkit-text-size-adjust: none;
+  }
+
+  @media screen and (max-width: 1680px) {
+    body {
+      font-size: 12pt;
+    }
+  }
+  @media screen and (max-width: 1280px) {
+    body {
+      font-size: 12pt;
+    }
+  }
+  @media screen and (max-width: 736px) {
+    body {
+      padding-top: 2.75em;
+    }
+  }
+
+  a {
+    transition: color 0.2s ease, border-bottom-color 0.2s ease;
+    border-bottom: dotted 1px rgba(160, 160, 160, 0.65);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  a:hover {
+    border-bottom-color: transparent;
+    color: #2e59ba !important;
+  }
+
+  strong, b {
+    color: #3c3b3b;
+    font-weight: 700;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: #3c3b3b;
+    font-family: "Raleway", Helvetica, sans-serif;
+    font-weight: 800;
+    letter-spacing: 0.25em;
+    line-height: 1.65;
+    margin: 0 0 1em 0;
+    text-transform: uppercase;
+  }
+
+  h1 a, h2 a, h3 a, h4 a, h5 a, h6 a {
+    color: inherit;
+    border-bottom: 0;
+  }
+
+  h2 {
+    font-size: 1.1em;
+  }
+
+  h3 {
+    font-size: 0.9em;
+  }
+
+  h4 {
+    font-size: 0.7em;
+  }
+
+  p {
+    margin: 0.6em 0 10px 0;
+  }
+
+  hr {
+    border: 0;
+    border-bottom: solid 1px rgba(160, 160, 160, 0.3);
+    margin: 2em 0;
+  }
+
+  select, input[type="text"], input[type="password"] {
+    appearance: none;
+    background: rgba(160, 160, 160, 0.075);
+    border: solid 1px rgba(160, 160, 160, 0.3);
+    border-radius: 0;
+    color: inherit;
+    display: block;
+    outline: 0;
+    padding: 0 1em;
+    text-decoration: none;
+    width: 100%;
+    height: 2.75em;
+    margin-bottom: 1em;
+  }
+
+  select:focus, input[type="text"]:focus, input[type="password"]:focus {
+    border-color: #2e59ba;
+    box-shadow: inset 0 0 0 1px #2e59ba;
+  }
+}
+
+/* Layout: Wrapper, Main, Sidebar */
+#wrapper {
+  display: flex;
+  flex-direction: row-reverse;
+  transition: opacity 0.5s ease;
+  margin: 0 auto;
+  max-width: 100%;
+  opacity: 1;
+  padding: 4.5em;
+  width: 90em;
+}
+
+@media screen and (max-width: 1680px) {
+  #wrapper {
+    padding: 3em;
+  }
+}
+
+@media screen and (max-width: 1280px) {
+  #wrapper {
+    display: block;
+  }
+}
+
+@media screen and (max-width: 736px) {
+  #wrapper {
+    padding: 1.5em;
+  }
+}
+
+#main {
+  flex-grow: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+#sidebar {
+  margin-right: 3em;
+  min-width: 22em;
+  width: 22em;
+}
+
+#sidebar > * {
+  border-top: solid 1px rgba(160, 160, 160, 0.3);
+  margin: 3em 0 0 0;
+  padding: 3em 0 0 0;
+}
+
+#sidebar > :first-child {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+@media screen and (max-width: 1280px) {
+  #sidebar {
+    border-top: solid 1px rgba(160, 160, 160, 0.3);
+    margin: 3em 0 0 0;
+    min-width: 0;
+    padding: 3em 0 0 0;
+    width: 100%;
+  }
+}
+
+#intro .logo {
+  border-bottom: 0;
+  display: inline-block;
+  margin: 0 0 1em 0;
+  overflow: hidden;
+  position: relative;
+  width: 10em;
+}
+
+#intro .logo img {
+  border-radius: 50%;
+  display: block;
+  width: 10em;
+}
+
+#intro header h2 {
+  font-size: 1.5em;
+  font-weight: 900;
+  margin-bottom: 0.25em;
+}
+
+#intro header p {
+  font-family: "Raleway", Helvetica, sans-serif;
+  font-size: 0.8em;
+  font-weight: 400;
+  letter-spacing: 0.25em;
+  line-height: 2.5;
+  margin-top: 0.5em;
+  text-transform: uppercase;
+}
+
+.blurb h2 {
+  font-size: 0.8em;
+  margin: 0 0 1.5em 0;
+}
+
+.blurb p {
+  font-size: 0.9em;
+}
+
+#footer .icons {
+  color: #aaaaaa;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1em 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1em;
+}
+
+#footer .icons a,
+ul.icons a {
+  border-bottom: 0;
+  color: #aaaaaa;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+ul.icons {
+  list-style: none;
+  padding: 0;
+  margin: 1em 0 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1em;
+}
+
+#footer .copyright {
+  color: #aaaaaa;
+  font-family: "Raleway", Helvetica, sans-serif;
+  font-size: 0.5em;
+  font-weight: 400;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+
+/* Header */
+#header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #ffffff;
+  border-bottom: solid 1px rgba(160, 160, 160, 0.3);
+  height: 3.5em;
+  left: 0;
+  line-height: 3.5em;
+  position: fixed;
+  top: 0;
+  width: 100%;
+  z-index: 10000;
+}
+
+#header a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 0;
+}
+
+#header h1 {
+  height: inherit;
+  line-height: inherit;
+  padding: 0 0 0 1.5em;
+  margin: 0;
+  white-space: nowrap;
+}
+
+#header h1 a {
+  font-size: 0.7em;
+}
+
+#header .links {
+  flex: 1;
+  border-left: solid 1px rgba(160, 160, 160, 0.3);
+  height: inherit;
+  line-height: inherit;
+  margin-left: 1.5em;
+  overflow: hidden;
+  padding-left: 1.5em;
+}
+
+#header .links ul {
+  list-style: none;
+  margin: 0;
+  padding-left: 0;
+}
+
+#header .links ul li {
+  display: inline-block;
+  border-left: solid 1px rgba(160, 160, 160, 0.3);
+  line-height: 1;
+  margin-left: 1em;
+  padding-left: 1em;
+}
+
+#header .links ul li:first-child {
+  border-left: 0;
+  margin-left: 0;
+  padding-left: 0;
+}
+
+#header .links ul li a {
+  font-family: "Raleway", Helvetica, sans-serif;
+  font-size: 0.7em;
+  font-weight: 400;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+
+#header .main {
+  height: inherit;
+  line-height: inherit;
+  display: flex;
+  align-items: center;
+}
+
+@media screen and (max-width: 980px) {
+  #header .links {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 736px) {
+  #header {
+    height: 2.75em;
+    line-height: 2.75em;
+  }
+  #header h1 {
+    padding: 0 0 0 1em;
+  }
+}
+
+/* Post card */
+.post {
+  padding: 3em 3em 1em 3em;
+  background: #ffffff;
+  border: solid 1px rgba(160, 160, 160, 0.3);
+  margin: 0 0 3em 0;
+  position: relative;
+}
+
+.post > header {
+  display: flex;
+  border-bottom: solid 1px rgba(160, 160, 160, 0.3);
+  left: -3em;
+  margin: -3em 0 3em 0;
+  position: relative;
+  width: calc(100% + 6em);
+}
+
+.post > header .title {
+  flex-grow: 1;
+  padding: 3.75em 3em 3.3em 3em;
+}
+
+.post > header .title h2 {
+  font-weight: 900;
+  font-size: 1.5em;
+  margin-bottom: 0;
+}
+
+@media screen and (max-width: 980px) {
+  .post > header {
+    display: block;
+    text-align: center;
+  }
+  .post > header .title {
+    padding: 3em 3em 2em 3em;
+  }
+}
+
+@media screen and (max-width: 736px) {
+  .post {
+    padding: 1.5em 1.5em 0.1em 1.5em;
+    margin: 0 0 2em 0;
+  }
+  .post > header {
+    left: -1.5em;
+    margin: -1.5em 0 1.5em 0;
+    width: calc(100% + 3em);
+  }
+  .post > header .title {
+    padding: 2em 1.5em 1.5em 1.5em;
+  }
+  .post > header .title h2 {
+    font-size: 1.1em;
+  }
+}
+
+/* Buttons */
+.button,
+button.legacy-btn {
+  appearance: none;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+  background-color: transparent;
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(160, 160, 160, 0.3);
+  color: #3c3b3b !important;
+  cursor: pointer;
+  display: inline-block;
+  font-family: "Raleway", Helvetica, sans-serif;
+  font-size: 0.6em;
+  font-weight: 800;
+  height: 4.8125em;
+  letter-spacing: 0.25em;
+  line-height: 4.8125em;
+  padding: 0 2.5em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled),
+button.legacy-btn:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px #2e59ba;
+  color: #2e59ba !important;
+}
+
+button.legacy-btn:disabled {
+  color: rgba(160, 160, 160, 0.3) !important;
+  pointer-events: none;
+  cursor: default;
+}
+
+/* Preserved quirks from src/main.css */
+@media screen and (min-width: 981px) {
+  .post > header .title.rides-back-title {
+    padding: 0 3em 3.3em 3em !important;
+  }
+}
+
+.rides-back-link {
+  height: 3.75em;
+  margin-left: 1em;
+  padding-top: 1.5em;
+  text-decoration: none !important;
+  font-family: "Raleway", Helvetica, sans-serif !important;
+  font-size: 0.75em !important;
+  font-weight: 400 !important;
+  text-align: left;
+}
+
+.rides-back-link a {
+  border-bottom: 0;
+}
+
+@media screen and (min-width: 981px) {
+  .rides-back-link {
+    height: 5em;
+    margin-left: 2em;
+  }
+}
+
+.home-image {
+  width: calc(100% + 6em);
+  max-width: none;
+  height: 300px;
+  object-fit: cover;
+  margin-left: -3em;
+  margin-right: -3em;
+  margin-top: -3em;
+  margin-bottom: 1.5em;
+  position: relative;
+  display: block;
+}
+
+@media screen and (max-width: 736px) {
+  .home-image {
+    width: calc(100% + 3em);
+    height: 300px;
+    margin-left: -1.5em;
+    margin-right: -1.5em;
+    margin-top: -1.5em;
+  }
+}
+
+.ride-card-image-container {
+  position: relative;
+  overflow: hidden;
+}
+
+.ride-card-image-container::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 65%;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 1) 100%);
+  pointer-events: none;
+}
+
+.maps-button {
+  background-color: #f6f6f6 !important;
+  color: #3c3b3b !important;
+  height: auto !important;
+  position: absolute;
+  right: 1rem;
+  top: 1rem;
+  font-family: "Raleway", Helvetica, sans-serif !important;
+  font-size: 0.65em !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.25em !important;
+  line-height: 3em !important;
+  padding: 0 1em !important;
+  text-align: center !important;
+  text-decoration: none !important;
+  text-transform: uppercase !important;
+  white-space: nowrap !important;
+  border-radius: 0.375rem;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  z-index: 2;
+}
+
+.planned-line {
+  margin: 5px 0;
+  width: 55px;
+  display: inline-block;
+  height: 2px;
+  background: repeating-linear-gradient(to right, red 0, red 5px, transparent 5px, transparent 10px);
+}
+
+.ridden-line {
+  margin: 5px 0;
+  width: 55px;
+  display: inline-block;
+  height: 2px;
+  background: repeating-linear-gradient(to right, blue 0, blue 5px);
+}
+
+.divFixedClass {
+  position: fixed !important;
+  top: 44px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  min-height: 100%;
+  min-width: 100%;
+  height: 100vh !important;
+  width: 100vw !important;
+  z-index: 9999;
+  background-color: black;
+}
+
+.dropdown {
+  position: relative;
+  width: min(350px, 100%);
+}
+
+.dropdown select {
+  padding-right: 2.25em;
+  margin-bottom: 0;
+}
+
+.dropdown::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 8px solid #333;
+  pointer-events: none;
+}
+
+.strava-iframe {
+  display: block;
+  width: 100%;
+  height: 550px;
+}
+
+/* Gallery thumbnails scrollbar & uniform 69px height */
+.image-gallery-thumbnails {
+  overflow-x: auto;
+  overflow-y: hidden;
+  display: flex;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.image-gallery-thumbnails::-webkit-scrollbar {
+  width: 10px;
+  height: 8px;
+}
+
+.image-gallery-thumbnails::-webkit-scrollbar-track-piece {
+  background-color: transparent;
+}
+
+.image-gallery-thumbnails::-webkit-scrollbar-thumb {
+  background-color: #cbcbcb;
+  border-radius: 20px;
+}
+
+.image-gallery-thumbnails::-webkit-scrollbar-thumb:hover {
+  background-color: #909090;
+}
+
+/* Map Controls */
+#map .ol-control {
+  background-color: transparent;
+  padding: 0;
+  position: absolute;
+  left: 8px;
+  right: auto;
+}
+
+#map .ol-control button {
+  display: block;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  background-color: white;
+  border: none;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  font-size: 1.5em;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  transition: background-color 0.15s;
+  color: #333;
+}
+
+#map .ol-control button:hover {
+  background-color: #f4f4f4;
+}
+
+#map .ol-zoom {
+  top: 8px;
+}
+
+#map .ol-zoom button {
+  margin-bottom: 8px;
+}
+
+#map .ol-zoom button:last-child {
+  margin-bottom: 0;
+}
+
+#map .satellite-toggle {
+  top: 96px;
+}
+
+#map .bike-overlay-toggle {
+  top: 140px;
+}
+
+#map .fullscreen-toggle,
+#map .ol-full-screen {
+  top: 184px;
+}
+
+#map .photos-toggle {
+  top: 228px;
+}
+
+.hamburger-link {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.play-button {
+  cursor: pointer;
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  margin: auto;
+  height: 60px;
+  width: 100px;
+  background-color: rgba(0, 0, 0, 0.7);
+  border-radius: 5px;
+  border: none;
+}
+
+.play-button:hover {
+  background-color: rgba(0, 0, 0, 0.9);
+}
+
+.play-button::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 17.5px;
+  left: 42px;
+  border-style: solid;
+  border-width: 12.5px 0 12.5px 20px;
+  border-color: transparent transparent transparent #ffffff;
+}
