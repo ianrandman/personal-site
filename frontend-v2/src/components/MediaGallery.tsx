@@ -81,25 +81,27 @@ function HlsVideoPlayer({
   );
 }
 
+const SNAP_TRANSITION = 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)';
+
 export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [showHud, setShowHud] = useState(true);
   const [playing, setPlaying] = useState(false);
 
-  // Live finger-tracking state for fluid swiping
-  const [dragOffsetX, setDragOffsetX] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-
   const inlineThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const fsThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const lightboxRef = useRef<HTMLDivElement | null>(null);
-  const stageWidthRef = useRef<number>(360);
+  const inlineTrackRef = useRef<HTMLDivElement | null>(null);
+  const fsTrackRef = useRef<HTMLDivElement | null>(null);
+
   const touchRef = useRef<{
     startX: number;
     startY: number;
     startTime: number;
+    width: number;
     axis: 'x' | 'y' | null;
+    lastOffsetX: number;
   } | null>(null);
 
   const prev = useCallback(() => {
@@ -200,23 +202,44 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [prev, next, fullscreen, exitFullscreen]);
 
+  // Keep track transform synced when currentIndex changes via buttons/thumbnails/keys
+  useEffect(() => {
+    if (inlineTrackRef.current) {
+      inlineTrackRef.current.style.transition = SNAP_TRANSITION;
+      inlineTrackRef.current.style.transform = `translate3d(${-currentIndex * 100}%, 0, 0)`;
+    }
+    if (fsTrackRef.current) {
+      fsTrackRef.current.style.transition = SNAP_TRANSITION;
+      fsTrackRef.current.style.transform = `translate3d(${-currentIndex * 100}%, 0, 0)`;
+    }
+  }, [currentIndex, fullscreen]);
+
   if (items.length === 0) return null;
 
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+  const handleTouchStart = (
+    e: React.TouchEvent<HTMLDivElement>,
+    track: HTMLDivElement | null,
+  ) => {
     const t = e.touches[0];
     if (!t) return;
-    stageWidthRef.current = e.currentTarget.clientWidth || 360;
+    const width = e.currentTarget.clientWidth || 360;
     touchRef.current = {
       startX: t.clientX,
       startY: t.clientY,
       startTime: performance.now(),
+      width,
       axis: null,
+      lastOffsetX: 0,
     };
-    setIsDragging(true);
-    setDragOffsetX(0);
+    if (track) {
+      track.style.transition = 'none';
+    }
   };
 
-  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+  const handleTouchMove = (
+    e: React.TouchEvent<HTMLDivElement>,
+    track: HTMLDivElement | null,
+  ) => {
     const state = touchRef.current;
     const t = e.touches[0];
     if (!state || !t) return;
@@ -228,56 +251,68 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
       state.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
     }
 
-    if (state.axis === 'x') {
-      // Gentle rubber-band resistance at the first/last slide edges
+    if (state.axis === 'x' && track) {
       const atStartEdge = currentIndex === 0 && dx > 0;
       const atEndEdge = currentIndex === items.length - 1 && dx < 0;
-      setDragOffsetX(atStartEdge || atEndEdge ? dx * 0.3 : dx);
+      const offset = atStartEdge || atEndEdge ? dx * 0.3 : dx;
+      state.lastOffsetX = offset;
+      track.style.transition = 'none';
+      track.style.transform = `translate3d(${-currentIndex * state.width + offset}px, 0, 0)`;
     }
   };
 
-  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>, allowSwipeDownClose: boolean) => {
+  const handleTouchEnd = (
+    e: React.TouchEvent<HTMLDivElement>,
+    track: HTMLDivElement | null,
+    allowSwipeDownClose: boolean,
+  ) => {
     const state = touchRef.current;
     const t = e.changedTouches[0];
     touchRef.current = null;
-    setIsDragging(false);
 
-    if (!state || !t) {
-      setDragOffsetX(0);
-      return;
-    }
+    if (!state || !t) return;
 
     const dx = t.clientX - state.startX;
     const dy = t.clientY - state.startY;
     const elapsed = Math.max(1, performance.now() - state.startTime);
-    const velocity = Math.abs(dx) / elapsed; // px/ms
+    const velocity = Math.abs(dx) / elapsed;
 
     if (allowSwipeDownClose && state.axis === 'y' && dy > 90) {
-      setDragOffsetX(0);
       exitFullscreen();
       return;
     }
 
+    let nextIdx = currentIndex;
     if (state.axis === 'x') {
-      const threshold = stageWidthRef.current * 0.2;
+      const threshold = state.width * 0.2;
       const shouldAdvance = Math.abs(dx) > threshold || (velocity > 0.35 && Math.abs(dx) > 25);
 
       if (shouldAdvance && dx < 0 && currentIndex < items.length - 1) {
-        setCurrentIndex((i) => i + 1);
+        nextIdx = currentIndex + 1;
       } else if (shouldAdvance && dx > 0 && currentIndex > 0) {
-        setCurrentIndex((i) => i - 1);
+        nextIdx = currentIndex - 1;
       }
     }
 
-    setDragOffsetX(0);
+    if (track && state.axis === 'x') {
+      // Commit current pixel position, enable transition, then animate smoothly to target
+      track.style.transition = SNAP_TRANSITION;
+      void track.offsetWidth;
+      track.style.transform = `translate3d(${-nextIdx * state.width}px, 0, 0)`;
+    }
+
+    if (nextIdx !== currentIndex) {
+      setCurrentIndex(nextIdx);
+    }
   };
 
-  const renderSlideTrack = (isFs: boolean) => (
+  const renderSlideTrack = (isFs: boolean, trackRef: React.RefObject<HTMLDivElement | null>) => (
     <div
+      ref={trackRef}
       className="flex w-full h-full items-center"
       style={{
-        transform: `translate3d(calc(${-currentIndex * 100}% + ${dragOffsetX}px), 0, 0)`,
-        transition: isDragging ? 'none' : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+        transform: `translate3d(${-currentIndex * 100}%, 0, 0)`,
+        transition: SNAP_TRANSITION,
         willChange: 'transform',
       }}
     >
@@ -318,16 +353,15 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
 
   return (
     <>
-      {/* Inline Carousel: 4:3 stage matching v1's 0.75 * width (no jumping, no black bars) */}
       <div className="w-full select-none">
         <div
           className="relative w-full aspect-[4/3] overflow-hidden"
           style={{ touchAction: 'pan-y' }}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={(e) => handleTouchEnd(e, false)}
+          onTouchStart={(e) => handleTouchStart(e, inlineTrackRef.current)}
+          onTouchMove={(e) => handleTouchMove(e, inlineTrackRef.current)}
+          onTouchEnd={(e) => handleTouchEnd(e, inlineTrackRef.current, false)}
         >
-          {renderSlideTrack(false)}
+          {renderSlideTrack(false, inlineTrackRef)}
 
           {items.length > 1 && (
             <div
@@ -418,7 +452,6 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
         )}
       </div>
 
-      {/* Fullscreen Lightbox: fluid finger-tracking track + native fullscreen + tap-to-hide filmstrip */}
       {fullscreen && (
         <div
           ref={lightboxRef}
@@ -428,11 +461,11 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
           aria-modal="true"
           aria-label="Fullscreen media viewer"
           onClick={() => setShowHud((h) => !h)}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={(e) => handleTouchEnd(e, true)}
+          onTouchStart={(e) => handleTouchStart(e, fsTrackRef.current)}
+          onTouchMove={(e) => handleTouchMove(e, fsTrackRef.current)}
+          onTouchEnd={(e) => handleTouchEnd(e, fsTrackRef.current, true)}
         >
-          {renderSlideTrack(true)}
+          {renderSlideTrack(true, fsTrackRef)}
 
           {showHud && (
             <>
