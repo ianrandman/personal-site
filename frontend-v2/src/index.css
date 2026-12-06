@@ -690,7 +690,13 @@ button.legacy-btn:disabled {
 .strava-iframe {
   display: block;
   width: 100%;
-  height: 720px;
+  height: 880px;
+}
+
+@media screen and (max-width: 736px) {
+  .strava-iframe {
+    height: 620px;
+  }
 }
 
 /* Gallery thumbnails scrollbar & uniform 69px height */
