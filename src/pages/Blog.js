@@ -25,7 +25,7 @@ import 'react-image-gallery/styles/css/image-gallery.css';
 
 import '../main.css';
 import 'react-responsive-carousel/lib/styles/carousel.min.css';
-import { fetchBackend } from '../FetchConfig';
+import { BACKEND_API_BASE_URL, fetchBackend } from '../FetchConfig';
 import { defaults, PinchRotate } from 'ol/interaction';
 import {
   ToggleBikeOverlayControl,
@@ -99,7 +99,7 @@ class Blog extends React.Component {
 
     this.route = new VectorImageLayer({
       source: new VectorSource({
-        url: process.env.REACT_APP_BACKEND_API_BASE_URL + `/static/kmls/${this.props.ride.codename}.kml`,
+        url: BACKEND_API_BASE_URL + `/static/kmls/${this.props.ride.codename}.kml`,
         format: new KML({
           extractStyles: false
         }),

@@ -17,7 +17,7 @@ import { Point } from 'ol/geom';
 import { fromLonLat } from 'ol/proj';
 import { Fill, Icon, Stroke, Style, Text } from 'ol/style';
 import { Link } from 'react-router-dom';
-import { fetchBackend } from '../FetchConfig';
+import { BACKEND_API_BASE_URL, fetchBackend } from '../FetchConfig';
 import { defaults, DragRotateAndZoom, PinchRotate } from 'ol/interaction';
 
 import '../main.css';
@@ -111,7 +111,7 @@ class RouteMap extends React.Component {
 
     this.route = new VectorImageLayer({
       source: new VectorSource({
-        url: process.env.REACT_APP_BACKEND_API_BASE_URL + `/static/kmls/${this.props.ride.codename}.kml`,
+        url: BACKEND_API_BASE_URL + `/static/kmls/${this.props.ride.codename}.kml`,
         format: new KML({
           extractStyles: false
         }),
