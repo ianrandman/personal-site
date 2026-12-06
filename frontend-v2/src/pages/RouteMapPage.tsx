@@ -34,14 +34,36 @@ interface LocationOutput {
   lat: number;
 }
 
-function getTimedelta(recordedTime: number): [number, number, number] {
-  let msec = Date.now() - recordedTime;
-  const hh = Math.floor(msec / 1000 / 60 / 60);
-  msec -= hh * 1000 * 60 * 60;
-  const mm = Math.floor(msec / 1000 / 60);
-  msec -= mm * 1000 * 60;
-  const ss = Math.floor(msec / 1000);
-  return [hh, mm, ss];
+function formatTimeAgo(recordedTime: number): string {
+  const totalSeconds = Math.max(0, Math.floor((Date.now() - recordedTime) / 1000));
+  if (totalSeconds < 60) return `${totalSeconds}s ago`;
+
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  if (totalMinutes < 60) {
+    const secs = totalSeconds % 60;
+    return `${totalMinutes}m ${secs}s ago`;
+  }
+
+  const totalHours = Math.floor(totalMinutes / 60);
+  if (totalHours < 24) {
+    const mins = totalMinutes % 60;
+    return `${totalHours}h ${mins}m ago`;
+  }
+
+  const totalDays = Math.floor(totalHours / 24);
+  if (totalDays < 30) {
+    const hrs = totalHours % 24;
+    return hrs > 0 ? `${totalDays}d ${hrs}h ago` : `${totalDays}d ago`;
+  }
+
+  const totalMonths = Math.floor(totalDays / 30);
+  if (totalMonths < 12) {
+    return `${totalMonths}mo ago`;
+  }
+
+  const years = Math.floor(totalMonths / 12);
+  const months = totalMonths % 12;
+  return months > 0 ? `${years}y ${months}mo ago` : `${years}y ago`;
 }
 
 async function getKMLStartCoordinates(
@@ -228,13 +250,16 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
           }
         }
 
-        const refreshingStr = refreshingLocation ? '\nAttempting to refresh location...' : '';
-        const [hh, mm, ss] = getTimedelta(loc.recorded_time);
+        const refreshingStr = refreshingLocation ? '\nRefreshing location…' : '';
         iconStyle.setText(
           new Text({
-            backgroundFill: new Fill({ color: 'white' }),
-            offsetY: -70,
-            text: `${hh}h, ${mm}m, ${ss}s ago${refreshingStr}`,
+            font: '600 12px "Source Sans Pro", Helvetica, sans-serif',
+            fill: new Fill({ color: '#1f2937' }),
+            backgroundFill: new Fill({ color: 'rgba(255, 255, 255, 0.94)' }),
+            backgroundStroke: new Stroke({ color: 'rgba(0, 0, 0, 0.18)', width: 1 }),
+            padding: [4, 8, 4, 8],
+            offsetY: -68,
+            text: `${formatTimeAgo(loc.recorded_time)}${refreshingStr}`,
           }),
         );
 
