@@ -69,6 +69,7 @@ function HlsVideoPlayer({
   return (
     <video
       ref={videoRef}
+      poster={poster}
       controls
       playsInline
       onClick={(e) => e.stopPropagation()}
