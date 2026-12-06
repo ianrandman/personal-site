@@ -98,6 +98,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const inlineThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const fsThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const lightboxRef = useRef<HTMLDivElement | null>(null);
+  const inlineStageRef = useRef<HTMLDivElement | null>(null);
   const inlineTrackRef = useRef<HTMLDivElement | null>(null);
   const fsTrackRef = useRef<HTMLDivElement | null>(null);
   const skipNextSyncTransitionRef = useRef(false);
@@ -234,6 +235,23 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [prev, next, fullscreen, exitFullscreen]);
+
+  // Prevent browser page-zoom on Samsung Internet / mobile browsers during 2-finger pinch
+  useEffect(() => {
+    const el = inlineStageRef.current;
+    if (!el) return undefined;
+    const preventPinchZoom = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+      }
+    };
+    el.addEventListener('touchstart', preventPinchZoom, { passive: false });
+    el.addEventListener('touchmove', preventPinchZoom, { passive: false });
+    return () => {
+      el.removeEventListener('touchstart', preventPinchZoom);
+      el.removeEventListener('touchmove', preventPinchZoom);
+    };
+  }, []);
 
   // Keep track transform synced when currentIndex changes via buttons/thumbnails/keys
   useEffect(() => {
@@ -601,6 +619,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
       )}
       <div className="w-full select-none">
         <div
+          ref={inlineStageRef}
           className={`relative w-full aspect-[4/3] ${
             isInlinePinching || inlineZoomScale > 1 ? 'overflow-visible z-[9995]' : 'overflow-hidden'
           }`}
