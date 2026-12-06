@@ -91,6 +91,9 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const [zoomScale, setZoomScale] = useState(1);
   const [zoomPan, setZoomPan] = useState({ x: 0, y: 0 });
   const [isPinching, setIsPinching] = useState(false);
+  const [inlineZoomScale, setInlineZoomScale] = useState(1);
+  const [inlineZoomPan, setInlineZoomPan] = useState({ x: 0, y: 0 });
+  const [isInlinePinching, setIsInlinePinching] = useState(false);
 
   const inlineThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const fsThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -253,9 +256,9 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const handleTouchStart = (
     e: React.TouchEvent<HTMLDivElement>,
     track: HTMLDivElement | null,
-    allowZoom = false,
+    isFs: boolean,
   ) => {
-    if (allowZoom && e.touches.length === 2) {
+    if (e.touches.length === 2) {
       const [t0, t1] = [e.touches[0], e.touches[1]];
       const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
       const rect = e.currentTarget.getBoundingClientRect();
@@ -264,11 +267,15 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
       const midX = (t0.clientX + t1.clientX) / 2 - rectCenterX;
       const midY = (t0.clientY + t1.clientY) / 2 - rectCenterY;
       touchRef.current = null;
-      setIsPinching(true);
+      if (isFs) {
+        setIsPinching(true);
+      } else {
+        setIsInlinePinching(true);
+      }
       pinchRef.current = {
         startDist: Math.max(1, dist),
-        startScale: zoomScale,
-        startPan: { ...zoomPan },
+        startScale: isFs ? zoomScale : inlineZoomScale,
+        startPan: isFs ? { ...zoomPan } : { ...inlineZoomPan },
         startMidX: midX,
         startMidY: midY,
         rectCenterX,
@@ -283,7 +290,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     const t = e.touches[0];
     if (!t) return;
 
-    if (allowZoom && zoomScale > 1) {
+    if (isFs && zoomScale > 1) {
       touchRef.current = null;
       setIsPinching(true);
       pinchRef.current = {
@@ -322,29 +329,35 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const handleTouchMove = (
     e: React.TouchEvent<HTMLDivElement>,
     track: HTMLDivElement | null,
-    allowZoom = false,
+    isFs: boolean,
   ) => {
-    if (allowZoom && e.touches.length === 2 && pinchRef.current?.mode === 'pinch') {
+    if (e.touches.length === 2 && pinchRef.current?.mode === 'pinch') {
       const [t0, t1] = [e.touches[0], e.touches[1]];
       const p = pinchRef.current;
       const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
       const nextScale = Math.min(4, Math.max(1, p.startScale * (dist / p.startDist)));
       const curMidX = (t0.clientX + t1.clientX) / 2 - p.rectCenterX;
       const curMidY = (t0.clientY + t1.clientY) / 2 - p.rectCenterY;
-      setZoomScale(nextScale);
-      if (nextScale <= 1.02) {
-        setZoomPan({ x: 0, y: 0 });
+      const ratio = nextScale / p.startScale;
+      const nextPan =
+        nextScale <= 1.02
+          ? { x: 0, y: 0 }
+          : {
+              x: curMidX - (p.startMidX - p.startPan.x) * ratio,
+              y: curMidY - (p.startMidY - p.startPan.y) * ratio,
+            };
+
+      if (isFs) {
+        setZoomScale(nextScale);
+        setZoomPan(nextPan);
       } else {
-        const ratio = nextScale / p.startScale;
-        setZoomPan({
-          x: curMidX - (p.startMidX - p.startPan.x) * ratio,
-          y: curMidY - (p.startMidY - p.startPan.y) * ratio,
-        });
+        setInlineZoomScale(nextScale);
+        setInlineZoomPan(nextPan);
       }
       return;
     }
 
-    if (allowZoom && pinchRef.current?.mode === 'pan' && e.touches.length === 1) {
+    if (isFs && pinchRef.current?.mode === 'pan' && e.touches.length === 1) {
       const t = e.touches[0];
       const dx = t.clientX - pinchRef.current.lastPanX;
       const dy = t.clientY - pinchRef.current.lastPanY;
@@ -391,9 +404,16 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     if (pinchRef.current) {
       if (e.touches.length === 0) {
         pinchRef.current = null;
-        setIsPinching(false);
-        if (zoomScale <= 1.05) {
-          resetZoom();
+        if (allowSwipeDownClose) {
+          setIsPinching(false);
+          if (zoomScale <= 1.05) {
+            resetZoom();
+          }
+        } else {
+          // Instagram-style: spring smoothly back into the inline frame on release
+          setIsInlinePinching(false);
+          setInlineZoomScale(1);
+          setInlineZoomPan({ x: 0, y: 0 });
         }
       }
       return;
@@ -493,42 +513,58 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     touchRef.current = null;
     pinchRef.current = null;
     setIsPinching(false);
+    setIsInlinePinching(false);
+    setInlineZoomScale(1);
+    setInlineZoomPan({ x: 0, y: 0 });
     if (track) {
       track.style.transition = SNAP_TRANSITION;
       track.style.transform = `translate3d(${-currentIndex * 100}%, 0, 0)`;
     }
   };
 
-  const renderSlideTrack = (isFs: boolean, trackRef: React.RefObject<HTMLDivElement | null>) => (
-    <div
-      ref={trackRef}
-      className="flex w-full h-full items-center"
-      style={{
-        transform: `translate3d(${-currentIndex * 100}%, 0, 0)`,
-        transition: SNAP_TRANSITION,
-        willChange: 'transform',
-      }}
-    >
-      {items.map((item, idx) => {
-        const shouldRender = Math.abs(idx - currentIndex) <= 2;
-        return (
-          <div
-            key={`${isFs ? 'fs' : 'in'}-slide-${idx}`}
-            className="w-full h-full shrink-0 flex items-center justify-center overflow-hidden"
-          >
-            {shouldRender ? (
-              <div
-                className="w-full h-full flex items-center justify-center"
-                style={
-                  isFs && idx === currentIndex
-                    ? {
-                        transform: `translate3d(${zoomPan.x}px, ${zoomPan.y}px, 0) scale(${zoomScale})`,
-                        transformOrigin: 'center center',
-                        transition: isPinching ? 'none' : 'transform 160ms ease-out',
-                      }
-                    : undefined
-                }
-              >
+  const renderSlideTrack = (isFs: boolean, trackRef: React.RefObject<HTMLDivElement | null>) => {
+    const inlineExpanded = !isFs && inlineZoomScale > 1;
+    return (
+      <div
+        ref={trackRef}
+        className="flex w-full h-full items-center"
+        style={{
+          transform: `translate3d(${-currentIndex * 100}%, 0, 0)`,
+          transition: SNAP_TRANSITION,
+          willChange: 'transform',
+        }}
+      >
+        {items.map((item, idx) => {
+          const shouldRender = Math.abs(idx - currentIndex) <= 2;
+          const isCurrent = idx === currentIndex;
+          return (
+            <div
+              key={`${isFs ? 'fs' : 'in'}-slide-${idx}`}
+              className={`w-full h-full shrink-0 flex items-center justify-center ${
+                inlineExpanded && isCurrent ? 'overflow-visible relative z-[9999]' : 'overflow-hidden'
+              }`}
+            >
+              {shouldRender ? (
+                <div
+                  className="w-full h-full flex items-center justify-center"
+                  style={
+                    isCurrent
+                      ? isFs
+                        ? {
+                            transform: `translate3d(${zoomPan.x}px, ${zoomPan.y}px, 0) scale(${zoomScale})`,
+                            transformOrigin: 'center center',
+                            transition: isPinching ? 'none' : 'transform 160ms ease-out',
+                          }
+                        : {
+                            transform: `translate3d(${inlineZoomPan.x}px, ${inlineZoomPan.y}px, 0) scale(${inlineZoomScale})`,
+                            transformOrigin: 'center center',
+                            transition: isInlinePinching
+                              ? 'none'
+                              : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+                          }
+                      : undefined
+                  }
+                >
                 {item.embedUrl ? (
                   <HlsVideoPlayer
                     src={item.embedUrl}
@@ -555,16 +591,22 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
         );
       })}
     </div>
-  );
+    );
+  };
 
   return (
     <>
+      {isInlinePinching && inlineZoomScale > 1.02 && (
+        <div className="fixed inset-0 z-[9990] bg-black/45 pointer-events-none" />
+      )}
       <div className="w-full select-none">
         <div
-          className="relative w-full aspect-[4/3] overflow-hidden"
+          className={`relative w-full aspect-[4/3] ${
+            isInlinePinching || inlineZoomScale > 1 ? 'overflow-visible z-[9995]' : 'overflow-hidden'
+          }`}
           style={{ touchAction: 'pan-y' }}
-          onTouchStart={(e) => handleTouchStart(e, inlineTrackRef.current)}
-          onTouchMove={(e) => handleTouchMove(e, inlineTrackRef.current)}
+          onTouchStart={(e) => handleTouchStart(e, inlineTrackRef.current, false)}
+          onTouchMove={(e) => handleTouchMove(e, inlineTrackRef.current, false)}
           onTouchEnd={(e) => handleTouchEnd(e, inlineTrackRef.current, false)}
           onTouchCancel={() => handleTouchCancel(inlineTrackRef.current)}
         >
