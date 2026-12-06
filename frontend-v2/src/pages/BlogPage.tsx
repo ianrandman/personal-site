@@ -53,6 +53,8 @@ export default function BlogPage({ ride }: { ride: Ride }) {
 
   const activitiesRef = useRef<StravaActivity[] | null>(null);
   const scrollStateRef = useRef<{ id: string; offset: number } | null>(null);
+  const titleHeaderRef = useRef<HTMLElement | null>(null);
+  const didInitialScrollRef = useRef(false);
   const stravaIframeRef = useRef<HTMLIFrameElement | null>(null);
   const displayPhotosRef = useRef(true);
 
@@ -273,6 +275,18 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  // Scroll to put the ride title right below the fixed header on initial load from Rides
+  useEffect(() => {
+    if (didInitialScrollRef.current || scrollStateRef.current) return;
+    if (!activities || activities.length === 0) return;
+    const headerEl = titleHeaderRef.current;
+    if (!headerEl) return;
+    didInitialScrollRef.current = true;
+    const navHeight = document.getElementById('header')?.offsetHeight ?? 56;
+    const targetTop = headerEl.getBoundingClientRect().top + window.scrollY - navHeight;
+    window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+  }, [activities]);
+
   useLayoutEffect(() => {
     if (!scrollStateRef.current) return;
     const { id: btnId, offset } = scrollStateRef.current;
@@ -370,7 +384,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       }
     >
       <article className="post" id="blog">
-        <header style={{ flexDirection: 'column', paddingTop: '0.75em' }}>
+        <header ref={titleHeaderRef} style={{ flexDirection: 'column', paddingTop: '0.75em' }}>
           <div className="rides-back-link">
             <Link to="/rides">&#x25C0; Rides</Link>
           </div>
