@@ -35,7 +35,7 @@ export default function ResumePage() {
       .getDocument({ url: resumeUrl })
       .promise.then((pdf) => pdf.getPage(1))
       .then((page) => {
-        if (cancelled || !canvasRef.current) return;
+        if (cancelled || !canvasRef.current) return undefined;
         const baseViewport = page.getViewport({ scale: 1 });
         const scale = containerWidth / baseViewport.width;
         const dpr = window.devicePixelRatio || 1;
@@ -43,7 +43,7 @@ export default function ResumePage() {
 
         const canvas = canvasRef.current;
         const ctx = canvas.getContext('2d');
-        if (!ctx) return;
+        if (!ctx) return undefined;
 
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
@@ -65,39 +65,37 @@ export default function ResumePage() {
 
   return (
     <MainLayout title="Resume">
-      <article className="post" id="resume">
-        <header>
-          <div className="title">
-            <h2 data-testid="heading">
-              <Link to="/resume">Resume</Link>
-            </h2>
-          </div>
-        </header>
-
-        <div ref={containerRef} className="w-full mb-4">
-          {error ? (
-            <iframe
-              src={resumeUrl}
-              title="Ian Randman Resume"
-              className="w-full border border-black/15"
-              style={{ height: '80vh', minHeight: 600 }}
-            />
-          ) : (
-            <canvas ref={canvasRef} className="block mx-auto max-w-full" />
-          )}
+      <header>
+        <div className="title">
+          <h2 data-testid="heading">
+            <Link to="/resume">Resume</Link>
+          </h2>
         </div>
+      </header>
 
-        <p>
-          <a
-            href={resumeUrl}
-            className="button"
-            style={{ marginLeft: 0 }}
-            download="ian_randman_resume.pdf"
-          >
-            Download
-          </a>
-        </p>
-      </article>
+      <div ref={containerRef} className="w-full">
+        {error ? (
+          <iframe
+            src={resumeUrl}
+            title="Ian Randman Resume"
+            className="w-full border border-black/15"
+            style={{ height: '80vh', minHeight: 600 }}
+          />
+        ) : (
+          <canvas ref={canvasRef} className="block mx-auto max-w-full" />
+        )}
+      </div>
+
+      <p />
+      <a
+        href={resumeUrl}
+        className="button"
+        style={{ marginLeft: 0 }}
+        download="ian_randman_resume.pdf"
+      >
+        Download
+      </a>
+      <p />
     </MainLayout>
   );
 }
