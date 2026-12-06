@@ -10,7 +10,6 @@ import { Point } from 'ol/geom';
 import { fromLonLat } from 'ol/proj';
 import { Icon, Stroke, Style } from 'ol/style';
 import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { Map as MapIcon } from 'lucide-react';
 
 import MainLayout from '../layouts/MainLayout';
@@ -269,7 +268,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
           <button
             type="button"
             id={btnId}
-            className="legacy-btn inline-flex items-center gap-1"
+            className="legacy-btn"
             style={{ marginLeft: 0 }}
           >
             <MapIcon size={14} /> Route
@@ -325,7 +324,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
           </button>
         </a>
         <Link to={`/rides/${ride.codename}/route-map`} style={{ borderBottom: 0 }}>
-          <button type="button" className="legacy-btn inline-flex items-center gap-1.5">
+          <button type="button" className="legacy-btn">
             <MapIcon size={14} /> {btnId !== '2' ? 'Route' : ''}
           </button>
         </Link>
@@ -392,9 +391,8 @@ export default function BlogPage({ ride }: { ride: Ride }) {
               {mediaItems && <MediaGallery key={currentActivity.id} items={mediaItems} />}
             </div>
 
-            <div className="mt-4" style={{ whiteSpace: 'pre-wrap' }}>
+            <div className="mt-4">
               <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
                 components={{
                   a: ({ href, children }) => (
                     <a href={href} target="_blank" rel="noreferrer">

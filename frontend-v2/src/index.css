@@ -421,7 +421,11 @@ button.legacy-btn {
   box-shadow: inset 0 0 0 1px rgba(160, 160, 160, 0.3);
   color: #3c3b3b !important;
   cursor: pointer;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  vertical-align: middle;
   font-family: "Raleway", Helvetica, sans-serif;
   font-size: 0.6em;
   font-weight: 800;
@@ -435,20 +439,47 @@ button.legacy-btn {
   white-space: nowrap;
 }
 
-.gallery-icon-btn {
-  position: absolute;
-  background: transparent;
+.gallery-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
   border: 0;
+  background-color: rgba(0, 0, 0, 0.55);
   color: #ffffff;
   cursor: pointer;
-  padding: 6px;
-  filter: drop-shadow(0 2px 2px #1a1a1a);
-  transition: transform 0.2s ease, color 0.2s ease;
+  backdrop-filter: blur(4px);
+  transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
-.gallery-icon-btn:hover {
-  color: #337ab7;
-  transform: scale(1.1);
+.gallery-pill-btn:hover {
+  background-color: rgba(0, 0, 0, 0.85);
+  transform: scale(1.06);
+}
+
+.gallery-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  border: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.gallery-nav-btn:hover {
+  background-color: rgba(0, 0, 0, 0.82);
+  transform: translateY(-50%) scale(1.08);
 }
 
 .gallery-thumb-btn {
@@ -456,7 +487,11 @@ button.legacy-btn {
   padding: 0;
   background: transparent;
   cursor: pointer;
-  transition: border-color 0.2s ease;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.gallery-thumb-btn:hover {
+  opacity: 1 !important;
 }
 
 .button:hover:not(:disabled),
