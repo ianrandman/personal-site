@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { extend } from 'ol/extent';
 import { Polyline } from 'ol/format';
@@ -193,10 +193,13 @@ export default function BlogPage({ ride }: { ride: Ride }) {
   );
 
   const selectActivity = useCallback(
-    (index: number, replace = false) => {
+    (index: number, replace = false, preserveScroll = false) => {
       const list = activitiesRef.current;
       if (!list || !list[index]) return;
-      navigate(`/rides/${ride.codename}/blog/${list[index].id}`, { replace });
+      navigate(`/rides/${ride.codename}/blog/${list[index].id}`, {
+        replace,
+        state: preserveScroll ? { preserveScroll: true } : undefined,
+      });
       loadActivityDetails(index, list);
     },
     [navigate, ride.codename, loadActivityDetails],
@@ -248,13 +251,17 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     }
   }, [id, activityNum, loadActivityDetails]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!scrollStateRef.current) return;
     const { id: btnId, offset } = scrollStateRef.current;
-    scrollStateRef.current = null;
     const el = document.getElementById(btnId);
-    if (el) window.scrollTo(0, el.offsetTop - offset);
-  }, [activityNum]);
+    if (el) {
+      window.scrollTo(0, el.offsetTop - offset);
+    }
+    if (mediaItems !== null) {
+      scrollStateRef.current = null;
+    }
+  }, [activityNum, mediaItems]);
 
   if (notFound) return <NotFoundPage />;
 
@@ -286,7 +293,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       if (target) {
         scrollStateRef.current = { id: btnId, offset: target.offsetTop - window.scrollY };
       }
-      selectActivity(nextIdx, false);
+      selectActivity(nextIdx, false, true);
     };
 
     return (

@@ -16,11 +16,13 @@ export default function MainLayout({
   title = null,
   description = "Ian Randman's personal website.",
 }: MainLayoutProps) {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
 
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    if (!(state as { preserveScroll?: boolean } | null)?.preserveScroll) {
+      window.scrollTo(0, 0);
+    }
+  }, [pathname, state]);
 
   useEffect(() => {
     const canonicalLink = document.querySelector('link[rel="canonical"]');
