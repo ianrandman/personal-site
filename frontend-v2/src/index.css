@@ -331,6 +331,12 @@ ul.icons {
   align-items: center;
 }
 
+@media screen and (min-width: 981px) {
+  .hamburger-toggle {
+    display: none !important;
+  }
+}
+
 @media screen and (max-width: 980px) {
   #header .links {
     display: none;

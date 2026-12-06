@@ -61,6 +61,7 @@ export default function Navigation() {
 
         <button
           type="button"
+          className="hamburger-toggle"
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
           onClick={() => setMenuOpen((prev) => !prev)}
           style={{

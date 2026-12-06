@@ -205,9 +205,6 @@ export default function BlogPage({ ride }: { ride: Ride }) {
 
   useEffect(() => {
     let cancelled = false;
-    setNotFound(false);
-    setActivities(null);
-    setMediaItems(null);
 
     fetchBackend(`/strava?get_all=True&ride_codename=${ride.codename}`)
       .then((r) => r.json())
@@ -392,7 +389,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
 
             <div>
               {!mediaItems && <h3>Loading media...</h3>}
-              {mediaItems && <MediaGallery items={mediaItems} />}
+              {mediaItems && <MediaGallery key={currentActivity.id} items={mediaItems} />}
             </div>
 
             <div className="mt-4" style={{ whiteSpace: 'pre-wrap' }}>

@@ -68,11 +68,6 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const thumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const touchStartX = useRef<number | null>(null);
 
-  useEffect(() => {
-    setCurrentIndex(0);
-    setPlaying(false);
-  }, [items]);
-
   const prev = useCallback(() => {
     setCurrentIndex((i) => (i > 0 ? i - 1 : items.length - 1));
   }, [items.length]);

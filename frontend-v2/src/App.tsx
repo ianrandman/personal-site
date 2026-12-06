@@ -47,14 +47,14 @@ export default function App() {
             <Route
               key={`blog-id-${ride.codename}`}
               path={`/rides/${ride.codename}/blog/:id`}
-              element={<BlogPage ride={ride} />}
+              element={<BlogPage key={ride.codename} ride={ride} />}
             />
           ))}
           {rides.map((ride) => (
             <Route
               key={`blog-${ride.codename}`}
               path={`/rides/${ride.codename}/blog`}
-              element={<BlogPage ride={ride} />}
+              element={<BlogPage key={ride.codename} ride={ride} />}
             />
           ))}
           {rides.map((ride) => (
