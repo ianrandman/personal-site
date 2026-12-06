@@ -1,7 +1,7 @@
 import http from 'node:http';
 import net from 'node:net';
 
-const PROXY_PORT = 3000;
+const PROXY_PORT = 3002;
 const CRA_PORT = 3001;
 const VITE_PORT = 5173;
 
@@ -54,8 +54,8 @@ server.on('upgrade', (req, socket, head) => {
   socket.on('error', () => proxySocket.destroy());
 });
 
-server.listen(PROXY_PORT, '127.0.0.1', () => {
+server.listen(PROXY_PORT, '0.0.0.0', () => {
   console.log(
-    `Side-by-side proxy listening on http://localhost:${PROXY_PORT} (/* -> :${CRA_PORT}, /v2/* -> :${VITE_PORT})`,
+    `Side-by-side proxy listening on http://0.0.0.0:${PROXY_PORT} (/* -> :${CRA_PORT}, /v2/* -> :${VITE_PORT})`,
   );
 });
