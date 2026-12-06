@@ -8,6 +8,7 @@ interface MainLayoutProps {
   fullPage?: boolean;
   title?: string | null;
   description?: string;
+  scrollToTop?: boolean;
 }
 
 export default function MainLayout({
@@ -15,14 +16,15 @@ export default function MainLayout({
   fullPage = false,
   title = null,
   description = "Ian Randman's personal website.",
+  scrollToTop = true,
 }: MainLayoutProps) {
   const { pathname, state } = useLocation();
 
   useEffect(() => {
-    if (!(state as { preserveScroll?: boolean } | null)?.preserveScroll) {
+    if (scrollToTop && !(state as { preserveScroll?: boolean } | null)?.preserveScroll) {
       window.scrollTo(0, 0);
     }
-  }, [pathname, state]);
+  }, [pathname, state, scrollToTop]);
 
   useEffect(() => {
     const canonicalLink = document.querySelector('link[rel="canonical"]');

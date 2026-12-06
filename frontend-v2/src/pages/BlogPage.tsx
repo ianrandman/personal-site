@@ -54,7 +54,6 @@ export default function BlogPage({ ride }: { ride: Ride }) {
   const activitiesRef = useRef<StravaActivity[] | null>(null);
   const scrollStateRef = useRef<{ id: string; offset: number } | null>(null);
   const titleHeaderRef = useRef<HTMLElement | null>(null);
-  const didInitialScrollRef = useRef(false);
   const stravaIframeRef = useRef<HTMLIFrameElement | null>(null);
   const displayPhotosRef = useRef(true);
 
@@ -278,17 +277,14 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // Scroll to put the ride title right below the fixed header on initial load from Rides
-  useEffect(() => {
-    if (didInitialScrollRef.current || scrollStateRef.current) return;
-    if (!activities || activities.length === 0) return;
+  // Position the ride title right below the fixed header immediately on mount (zero two-step jitter)
+  useLayoutEffect(() => {
     const headerEl = titleHeaderRef.current;
     if (!headerEl) return;
-    didInitialScrollRef.current = true;
     const navHeight = document.getElementById('header')?.offsetHeight ?? 56;
     const targetTop = headerEl.getBoundingClientRect().top + window.scrollY - navHeight;
-    window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
-  }, [activities]);
+    window.scrollTo(0, Math.max(0, targetTop));
+  }, []);
 
   useLayoutEffect(() => {
     if (!scrollStateRef.current) return;
@@ -380,6 +376,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
 
   return (
     <MainLayout
+      scrollToTop={false}
       title={
         currentActivity
           ? `${currentActivity.name} | Blog | ${ride.title}`

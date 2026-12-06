@@ -103,6 +103,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const fsTrackRef = useRef<HTMLDivElement | null>(null);
   const skipNextSyncTransitionRef = useRef(false);
   const lastTapTimeRef = useRef(0);
+  const wheelCooldownRef = useRef(0);
 
   const pinchRef = useRef<{
     startDist: number;
@@ -234,6 +235,33 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [prev, next, fullscreen, exitFullscreen]);
+
+  // Mouse wheel horizontal tilt on the image stage advances slides (without trapping focus/vertical scroll)
+  useEffect(() => {
+    const elements = [inlineStageRef.current, lightboxRef.current].filter(
+      (el): el is HTMLDivElement => el !== null,
+    );
+    if (elements.length === 0 || items.length <= 1) return undefined;
+
+    const onWheel = (e: WheelEvent) => {
+      // Only intercept clear horizontal wheel tilts; never block vertical page scrolling or pinch (ctrlKey)
+      if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 15) {
+        return;
+      }
+      e.preventDefault();
+      const now = performance.now();
+      if (now - wheelCooldownRef.current < 280) return;
+      wheelCooldownRef.current = now;
+
+      if (e.deltaX > 0) next();
+      else prev();
+    };
+
+    elements.forEach((el) => el.addEventListener('wheel', onWheel, { passive: false }));
+    return () => {
+      elements.forEach((el) => el.removeEventListener('wheel', onWheel));
+    };
+  }, [fullscreen, items.length, next, prev]);
 
   // Prevent browser page-zoom on Samsung Internet / mobile browsers during 2-finger pinch
   useEffect(() => {
