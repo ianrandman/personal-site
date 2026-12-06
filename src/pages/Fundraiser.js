@@ -8,7 +8,8 @@ import Main from '../layouts/Main';
 
 class Fundraiser extends React.Component {
   redirect() {
-    window.location.replace("http://give.hackensackmeridianhealth.org/goto/BikeForJosh");
+    // Original: http://give.hackensackmeridianhealth.org/goto/BikeForJosh
+    window.location.replace("https://web.archive.org/web/20230419104759/http://give.hackensackmeridianhealth.org/site/TR?px=2231940&fr_id=2030&pg=personal");
   }
 
   componentDidMount() {
