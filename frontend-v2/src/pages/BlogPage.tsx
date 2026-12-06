@@ -49,6 +49,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
   const [activityNum, setActivityNum] = useState<number>(0);
   const [mediaItems, setMediaItems] = useState<MediaItem[] | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [stravaHeight, setStravaHeight] = useState<number | null>(null);
 
   const activitiesRef = useRef<StravaActivity[] | null>(null);
   const scrollStateRef = useRef<{ id: string; offset: number } | null>(null);
@@ -115,6 +116,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
 
     const frame = stravaIframeRef.current;
     if (frame) {
+      setStravaHeight(null);
       const embedUrl = `https://strava-embeds.com/activity/${activity.id}`;
       try {
         frame.contentWindow?.location.replace(embedUrl);
@@ -250,6 +252,26 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       loadActivityDetails(idx, list);
     }
   }, [id, activityNum, loadActivityDetails]);
+
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (!e.origin.includes('strava')) return;
+      let data = e.data;
+      if (typeof data === 'string') {
+        try {
+          data = JSON.parse(data);
+        } catch {
+          return;
+        }
+      }
+      const h = typeof data?.height === 'number' ? data.height : Number(data?.height);
+      if (Number.isFinite(h) && h > 300 && h < 2000) {
+        setStravaHeight(h);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   useLayoutEffect(() => {
     if (!scrollStateRef.current) return;
@@ -439,6 +461,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
               id="strava-iframe"
               title="Strava Activity Embed"
               className="strava-iframe border-0"
+              style={stravaHeight ? { height: `${stravaHeight}px` } : undefined}
             />
             {currentActivity && (
               <div className="mt-3">
