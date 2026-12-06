@@ -53,7 +53,6 @@ export default function BlogPage({ ride }: { ride: Ride }) {
 
   const activitiesRef = useRef<StravaActivity[] | null>(null);
   const scrollStateRef = useRef<{ id: string; offset: number } | null>(null);
-  const titleHeaderRef = useRef<HTMLElement | null>(null);
   const stravaIframeRef = useRef<HTMLIFrameElement | null>(null);
   const displayPhotosRef = useRef(true);
 
@@ -203,9 +202,8 @@ export default function BlogPage({ ride }: { ride: Ride }) {
         replace,
         state: preserveScroll ? { preserveScroll: true } : undefined,
       });
-      loadActivityDetails(index, list);
     },
-    [navigate, ride.codename, loadActivityDetails],
+    [navigate, ride.codename],
   );
 
   useEffect(() => {
@@ -233,12 +231,10 @@ export default function BlogPage({ ride }: { ride: Ride }) {
         }
 
         if (id === undefined) {
-          navigate(`/rides/${ride.codename}/blog/${list[initialIndex].id}`, {
-            replace: true,
-            state: { preserveScroll: true },
-          });
+          navigate(`/rides/${ride.codename}/blog/${list[initialIndex].id}`, { replace: true });
+        } else {
+          loadActivityDetails(initialIndex, list);
         }
-        loadActivityDetails(initialIndex, list);
       })
       .catch(() => {});
 
@@ -252,10 +248,10 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     const list = activitiesRef.current;
     if (!list || list.length === 0 || id === undefined) return;
     const idx = list.findIndex((a) => a.id === parseInt(id, 10));
-    if (idx !== -1 && idx !== activityNum) {
+    if (idx !== -1) {
       loadActivityDetails(idx, list);
     }
-  }, [id, activityNum, loadActivityDetails]);
+  }, [id, loadActivityDetails]);
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -275,15 +271,6 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, []);
-
-  // Position the ride title right below the fixed header immediately on mount (zero two-step jitter)
-  useLayoutEffect(() => {
-    const headerEl = titleHeaderRef.current;
-    if (!headerEl) return;
-    const navHeight = document.getElementById('header')?.offsetHeight ?? 56;
-    const targetTop = headerEl.getBoundingClientRect().top + window.scrollY - navHeight;
-    window.scrollTo(0, Math.max(0, targetTop));
   }, []);
 
   useLayoutEffect(() => {
@@ -376,7 +363,6 @@ export default function BlogPage({ ride }: { ride: Ride }) {
 
   return (
     <MainLayout
-      scrollToTop={false}
       title={
         currentActivity
           ? `${currentActivity.name} | Blog | ${ride.title}`
@@ -384,7 +370,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       }
     >
       <article className="post" id="blog">
-        <header ref={titleHeaderRef} style={{ flexDirection: 'column', paddingTop: '0.75em' }}>
+        <header style={{ flexDirection: 'column', paddingTop: '0.75em' }}>
           <div className="rides-back-link">
             <Link to="/rides">&#x25C0; Rides</Link>
           </div>
