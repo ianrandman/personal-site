@@ -173,6 +173,27 @@
     padding: 3em 0 0 0;
     width: 100%;
   }
+
+  #intro {
+    margin: 0 0 3em 0;
+    text-align: center;
+  }
+
+  #intro header h2 {
+    font-size: 2em;
+  }
+
+  #intro header p {
+    font-size: 0.7em;
+  }
+
+  #footer {
+    text-align: center;
+  }
+
+  #footer .icons {
+    justify-content: center;
+  }
 }
 
 #intro .logo {
@@ -383,27 +404,40 @@ ul.icons {
 }
 
 @media screen and (max-width: 980px) {
+  .post {
+    border-left: 0;
+    border-right: 0;
+    left: -3em;
+    width: calc(100% + 6em);
+  }
   .post > header {
-    display: block;
+    flex-direction: column;
+    padding: 3.75em 3em 0 3em;
+    border-left: 0;
     text-align: center;
   }
   .post > header .title {
-    padding: 3em 3em 2em 3em;
+    margin: 0 0 2em 0;
+    padding: 0;
+    text-align: center;
   }
 }
 
 @media screen and (max-width: 736px) {
   .post {
     padding: 1.5em 1.5em 0.1em 1.5em;
+    left: -1.5em;
     margin: 0 0 2em 0;
+    width: calc(100% + 3em);
   }
   .post > header {
     left: -1.5em;
     margin: -1.5em 0 1.5em 0;
     width: calc(100% + 3em);
+    padding: 3em 1.5em 0 1.5em;
   }
   .post > header .title {
-    padding: 2em 1.5em 1.5em 1.5em;
+    padding: 0;
   }
   .post > header .title h2 {
     font-size: 1.1em;
