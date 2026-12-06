@@ -432,7 +432,6 @@ export default function BlogPage({ ride }: { ride: Ride }) {
               id="strava-iframe"
               title="Strava Activity Embed"
               className="strava-iframe border-0"
-              scrolling="no"
             />
             {currentActivity && (
               <div className="mt-3">
