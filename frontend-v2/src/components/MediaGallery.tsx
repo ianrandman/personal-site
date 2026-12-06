@@ -104,6 +104,10 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     startDist: number;
     startScale: number;
     startPan: { x: number; y: number };
+    startMidX: number;
+    startMidY: number;
+    rectCenterX: number;
+    rectCenterY: number;
     lastPanX: number;
     lastPanY: number;
     mode: 'pinch' | 'pan' | null;
@@ -254,14 +258,23 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     if (allowZoom && e.touches.length === 2) {
       const [t0, t1] = [e.touches[0], e.touches[1]];
       const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      const rect = e.currentTarget.getBoundingClientRect();
+      const rectCenterX = rect.left + rect.width / 2;
+      const rectCenterY = rect.top + rect.height / 2;
+      const midX = (t0.clientX + t1.clientX) / 2 - rectCenterX;
+      const midY = (t0.clientY + t1.clientY) / 2 - rectCenterY;
       touchRef.current = null;
       setIsPinching(true);
       pinchRef.current = {
         startDist: Math.max(1, dist),
         startScale: zoomScale,
         startPan: { ...zoomPan },
-        lastPanX: (t0.clientX + t1.clientX) / 2,
-        lastPanY: (t0.clientY + t1.clientY) / 2,
+        startMidX: midX,
+        startMidY: midY,
+        rectCenterX,
+        rectCenterY,
+        lastPanX: midX,
+        lastPanY: midY,
         mode: 'pinch',
       };
       return;
@@ -277,6 +290,10 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
         startDist: 1,
         startScale: zoomScale,
         startPan: { ...zoomPan },
+        startMidX: 0,
+        startMidY: 0,
+        rectCenterX: 0,
+        rectCenterY: 0,
         lastPanX: t.clientX,
         lastPanY: t.clientY,
         mode: 'pan',
@@ -309,11 +326,20 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   ) => {
     if (allowZoom && e.touches.length === 2 && pinchRef.current?.mode === 'pinch') {
       const [t0, t1] = [e.touches[0], e.touches[1]];
+      const p = pinchRef.current;
       const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
-      const nextScale = Math.min(4, Math.max(1, pinchRef.current.startScale * (dist / pinchRef.current.startDist)));
+      const nextScale = Math.min(4, Math.max(1, p.startScale * (dist / p.startDist)));
+      const curMidX = (t0.clientX + t1.clientX) / 2 - p.rectCenterX;
+      const curMidY = (t0.clientY + t1.clientY) / 2 - p.rectCenterY;
       setZoomScale(nextScale);
       if (nextScale <= 1.02) {
         setZoomPan({ x: 0, y: 0 });
+      } else {
+        const ratio = nextScale / p.startScale;
+        setZoomPan({
+          x: curMidX - (p.startMidX - p.startPan.x) * ratio,
+          y: curMidY - (p.startMidY - p.startPan.y) * ratio,
+        });
       }
       return;
     }
@@ -388,8 +414,16 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
       const now = performance.now();
       if (now - lastTapTimeRef.current < 280) {
         lastTapTimeRef.current = 0;
-        if (zoomScale > 1) resetZoom();
-        else setZoomScale(2.5);
+        if (zoomScale > 1) {
+          resetZoom();
+        } else {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const tapX = t.clientX - (rect.left + rect.width / 2);
+          const tapY = t.clientY - (rect.top + rect.height / 2);
+          const targetScale = 2.5;
+          setZoomScale(targetScale);
+          setZoomPan({ x: tapX * (1 - targetScale), y: tapY * (1 - targetScale) });
+        }
         return;
       }
       lastTapTimeRef.current = now;
