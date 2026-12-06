@@ -203,16 +203,15 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   }, [playing, items.length, next]);
 
   useEffect(() => {
-    inlineThumbRefs.current[currentIndex]?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'nearest',
-      inline: 'center',
-    });
-    fsThumbRefs.current[currentIndex]?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'nearest',
-      inline: 'center',
-    });
+    const scrollStripToCenter = (thumb: HTMLButtonElement | null) => {
+      const strip = thumb?.parentElement;
+      if (!thumb || !strip) return;
+      const left = thumb.offsetLeft - strip.clientWidth / 2 + thumb.clientWidth / 2;
+      strip.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+    };
+
+    scrollStripToCenter(inlineThumbRefs.current[currentIndex] ?? null);
+    scrollStripToCenter(fsThumbRefs.current[currentIndex] ?? null);
   }, [currentIndex, fullscreen]);
 
   useEffect(() => {
