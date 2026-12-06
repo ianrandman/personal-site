@@ -83,14 +83,16 @@ const articles = [
     "organization": "Longmont Leader",
     "date": "08/05/2022"
   },
-  {
-    "title": "Cyclist Trekking from Florida to Alaska Stops in Council Grove",
-    "subtitle": "Ian Randman of New Jersey stopped at the Republican office Thursday to chat with reporters on his bicycle trek from Key West, Florida, north to Alaska. Randman is undertaking the trip to raise money for the nonprofit Tackle Kids Cancer.",
-    "url": "https://kansaspositivepress.kspress.com/articles/cyclist-trekking-from-florida-to-alaska-stops-in-council-grove/",
-    "image_url": "https://kansaspositivepress.kspress.com/wp-content/uploads/2022/07/ian-randman-council-grove-republican-400x300.jpg",
-    "organization": "Council Grove Republican",
-    "date": "07/29/2022"
-  },
+  // Dead link (commented out 2026-12-06): kansaspositivepress.kspress.com fails to connect and kspress.com/articles/... returns 404.
+  // Checked Wayback Machine CDX (including kspress.com/* & councilgroverepublican.com/*; only root homepage archived, no Randman/Alaska mention), archive.ph, Ghostarchive, and Google Search; no archive found.
+  // {
+  //   "title": "Cyclist Trekking from Florida to Alaska Stops in Council Grove",
+  //   "subtitle": "Ian Randman of New Jersey stopped at the Republican office Thursday to chat with reporters on his bicycle trek from Key West, Florida, north to Alaska. Randman is undertaking the trip to raise money for the nonprofit Tackle Kids Cancer.",
+  //   "url": "https://kansaspositivepress.kspress.com/articles/cyclist-trekking-from-florida-to-alaska-stops-in-council-grove/",
+  //   "image_url": "https://kansaspositivepress.kspress.com/wp-content/uploads/2022/07/ian-randman-council-grove-republican-400x300.jpg",
+  //   "organization": "Council Grove Republican",
+  //   "date": "07/29/2022"
+  // },
   {
     "title": "A Cross-Country Journey to Tackle Kids Cancer",
     // Original: https://www.hackensackmeridianhealth.org/en/patient-perspectives/A-Cross-Country-Journey-to-Tackle-Kids-Cancer
@@ -109,13 +111,15 @@ const articles = [
     "organization": "Newsday",
     "date": "12/15/2016"
   },
-  {
-    "title": "Mepham Student Revitalizes Calhoun Courtyard",
-    "url": "https://www.bellmore-merrick.k12.ny.us/news/article.aspx?id=81336",
-    "image_url": "https://www.bellmore-merrick.k12.ny.us/NewsImages/111416_main(3).jpg",
-    "organization": "Bellmore-Merrick Central High School District",
-    "date": "11/14/2016"
-  },
+  // Dead link (commented out 2026-12-06): bellmore-merrick.k12.ny.us migrated CMS and both article.aspx?id=81336 and NewsImages/111416_main(3).jpg return 404.
+  // Checked Wayback Machine CDX (exact URLs + wildcards for 81336/111416/randman/courtyard/gazebo), archive.ph, Ghostarchive, district sitemap.xml, and Google Search; no archive found.
+  // {
+  //   "title": "Mepham Student Revitalizes Calhoun Courtyard",
+  //   "url": "https://www.bellmore-merrick.k12.ny.us/news/article.aspx?id=81336",
+  //   "image_url": "https://www.bellmore-merrick.k12.ny.us/NewsImages/111416_main(3).jpg",
+  //   "organization": "Bellmore-Merrick Central High School District",
+  //   "date": "11/14/2016"
+  // },
   {
     "title": "Mepham Eagle Scout Builds New Gazebo in Memory of Calhoun Student",
     "subtitle": "As part of his eagle project, he renovated the courtyard at Calhoun High School.",
