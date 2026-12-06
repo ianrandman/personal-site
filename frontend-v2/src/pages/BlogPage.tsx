@@ -234,7 +234,10 @@ export default function BlogPage({ ride }: { ride: Ride }) {
         }
 
         if (id === undefined) {
-          navigate(`/rides/${ride.codename}/blog/${list[initialIndex].id}`, { replace: true });
+          navigate(`/rides/${ride.codename}/blog/${list[initialIndex].id}`, {
+            replace: true,
+            state: { preserveScroll: true },
+          });
         }
         loadActivityDetails(initialIndex, list);
       })
