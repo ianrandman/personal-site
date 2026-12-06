@@ -274,7 +274,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
 
   const renderSlideTrack = (isFs: boolean) => (
     <div
-      className={isFs ? 'flex w-full h-full items-center' : 'flex w-full items-center'}
+      className="flex w-full h-full items-center"
       style={{
         transform: `translate3d(calc(${-currentIndex * 100}% + ${dragOffsetX}px), 0, 0)`,
         transition: isDragging ? 'none' : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -286,11 +286,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
         return (
           <div
             key={`${isFs ? 'fs' : 'in'}-slide-${idx}`}
-            className={
-              isFs
-                ? 'w-full h-full shrink-0 flex items-center justify-center'
-                : 'w-full shrink-0 flex items-center justify-center'
-            }
+            className="w-full h-full shrink-0 flex items-center justify-center"
           >
             {shouldRender ? (
               item.embedUrl ? (
@@ -309,7 +305,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
                   className={
                     isFs
                       ? 'w-full h-full object-contain block'
-                      : 'w-full h-auto max-h-[75vh] object-contain mx-auto block cursor-zoom-in'
+                      : 'w-full h-full object-contain block cursor-zoom-in'
                   }
                 />
               )
@@ -322,10 +318,10 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
 
   return (
     <>
-      {/* Inline Carousel: fluid finger-tracking track + natural aspect ratio (zero black bars) */}
+      {/* Inline Carousel: 4:3 stage matching v1's 0.75 * width (no jumping, no black bars) */}
       <div className="w-full select-none">
         <div
-          className="relative w-full overflow-hidden"
+          className="relative w-full aspect-[4/3] overflow-hidden"
           style={{ touchAction: 'pan-y' }}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
