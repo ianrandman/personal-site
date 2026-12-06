@@ -88,6 +88,9 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const [fullscreen, setFullscreen] = useState(false);
   const [showHud, setShowHud] = useState(true);
   const [playing, setPlaying] = useState(false);
+  const [zoomScale, setZoomScale] = useState(1);
+  const [zoomPan, setZoomPan] = useState({ x: 0, y: 0 });
+  const [isPinching, setIsPinching] = useState(false);
 
   const inlineThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const fsThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -95,6 +98,16 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const inlineTrackRef = useRef<HTMLDivElement | null>(null);
   const fsTrackRef = useRef<HTMLDivElement | null>(null);
   const skipNextSyncTransitionRef = useRef(false);
+  const lastTapTimeRef = useRef(0);
+
+  const pinchRef = useRef<{
+    startDist: number;
+    startScale: number;
+    startPan: { x: number; y: number };
+    lastPanX: number;
+    lastPanY: number;
+    mode: 'pinch' | 'pan' | null;
+  } | null>(null);
 
   const touchRef = useRef<{
     startX: number;
@@ -108,23 +121,32 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     lastOffsetX: number;
   } | null>(null);
 
+  const resetZoom = useCallback(() => {
+    setZoomScale(1);
+    setZoomPan({ x: 0, y: 0 });
+  }, []);
+
   const prev = useCallback(() => {
+    resetZoom();
     setCurrentIndex((i) => (i > 0 ? i - 1 : items.length - 1));
-  }, [items.length]);
+  }, [items.length, resetZoom]);
 
   const next = useCallback(() => {
+    resetZoom();
     setCurrentIndex((i) => (i < items.length - 1 ? i + 1 : 0));
-  }, [items.length]);
+  }, [items.length, resetZoom]);
 
   const enterFullscreen = useCallback(() => {
+    resetZoom();
     setShowHud(true);
     setFullscreen(true);
     if (!window.history.state?.galleryFullscreen) {
       window.history.pushState({ ...window.history.state, galleryFullscreen: true }, '');
     }
-  }, []);
+  }, [resetZoom]);
 
   const exitFullscreen = useCallback(() => {
+    resetZoom();
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     }
@@ -132,7 +154,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     if (window.history.state?.galleryFullscreen) {
       window.history.back();
     }
-  }, []);
+  }, [resetZoom]);
 
   useEffect(() => {
     if (!fullscreen || !lightboxRef.current) return undefined;
@@ -227,9 +249,41 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const handleTouchStart = (
     e: React.TouchEvent<HTMLDivElement>,
     track: HTMLDivElement | null,
+    allowZoom = false,
   ) => {
+    if (allowZoom && e.touches.length === 2) {
+      const [t0, t1] = [e.touches[0], e.touches[1]];
+      const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      touchRef.current = null;
+      setIsPinching(true);
+      pinchRef.current = {
+        startDist: Math.max(1, dist),
+        startScale: zoomScale,
+        startPan: { ...zoomPan },
+        lastPanX: (t0.clientX + t1.clientX) / 2,
+        lastPanY: (t0.clientY + t1.clientY) / 2,
+        mode: 'pinch',
+      };
+      return;
+    }
+
     const t = e.touches[0];
     if (!t) return;
+
+    if (allowZoom && zoomScale > 1) {
+      touchRef.current = null;
+      setIsPinching(true);
+      pinchRef.current = {
+        startDist: 1,
+        startScale: zoomScale,
+        startPan: { ...zoomPan },
+        lastPanX: t.clientX,
+        lastPanY: t.clientY,
+        mode: 'pan',
+      };
+      return;
+    }
+
     const width = e.currentTarget.clientWidth || 360;
     const now = performance.now();
     touchRef.current = {
@@ -251,7 +305,29 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const handleTouchMove = (
     e: React.TouchEvent<HTMLDivElement>,
     track: HTMLDivElement | null,
+    allowZoom = false,
   ) => {
+    if (allowZoom && e.touches.length === 2 && pinchRef.current?.mode === 'pinch') {
+      const [t0, t1] = [e.touches[0], e.touches[1]];
+      const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      const nextScale = Math.min(4, Math.max(1, pinchRef.current.startScale * (dist / pinchRef.current.startDist)));
+      setZoomScale(nextScale);
+      if (nextScale <= 1.02) {
+        setZoomPan({ x: 0, y: 0 });
+      }
+      return;
+    }
+
+    if (allowZoom && pinchRef.current?.mode === 'pan' && e.touches.length === 1) {
+      const t = e.touches[0];
+      const dx = t.clientX - pinchRef.current.lastPanX;
+      const dy = t.clientY - pinchRef.current.lastPanY;
+      pinchRef.current.lastPanX = t.clientX;
+      pinchRef.current.lastPanY = t.clientY;
+      setZoomPan((p) => ({ x: p.x + dx, y: p.y + dy }));
+      return;
+    }
+
     const state = touchRef.current;
     const t = e.touches[0];
     if (!state || !t) return;
@@ -286,11 +362,38 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     track: HTMLDivElement | null,
     allowSwipeDownClose: boolean,
   ) => {
+    if (pinchRef.current) {
+      if (e.touches.length === 0) {
+        pinchRef.current = null;
+        setIsPinching(false);
+        if (zoomScale <= 1.05) {
+          resetZoom();
+        }
+      }
+      return;
+    }
+
     const state = touchRef.current;
     const t = e.changedTouches[0];
     touchRef.current = null;
 
     if (!state || !t) return;
+
+    // Double-tap to toggle zoom in fullscreen
+    if (
+      allowSwipeDownClose &&
+      Math.abs(t.clientX - state.startX) < 10 &&
+      Math.abs(t.clientY - state.startY) < 10
+    ) {
+      const now = performance.now();
+      if (now - lastTapTimeRef.current < 280) {
+        lastTapTimeRef.current = 0;
+        if (zoomScale > 1) resetZoom();
+        else setZoomScale(2.5);
+        return;
+      }
+      lastTapTimeRef.current = now;
+    }
 
     const dx = t.clientX - state.startX;
     const dy = t.clientY - state.startY;
@@ -340,6 +443,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
 
     if (nextIdx !== currentIndex) {
       skipNextSyncTransitionRef.current = true;
+      resetZoom();
       setCurrentIndex(nextIdx);
     }
   };
@@ -359,29 +463,42 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
         return (
           <div
             key={`${isFs ? 'fs' : 'in'}-slide-${idx}`}
-            className="w-full h-full shrink-0 flex items-center justify-center"
+            className="w-full h-full shrink-0 flex items-center justify-center overflow-hidden"
           >
             {shouldRender ? (
-              item.embedUrl ? (
-                <HlsVideoPlayer
-                  src={item.embedUrl}
-                  poster={item.original}
-                  fullscreen={isFs}
-                />
-              ) : (
-                <img
-                  src={item.original}
-                  alt=""
-                  loading={idx === currentIndex ? 'eager' : 'lazy'}
-                  draggable={false}
-                  onClick={isFs ? undefined : enterFullscreen}
-                  className={
-                    isFs
-                      ? 'w-full h-full object-contain block'
-                      : 'w-full h-full object-contain block cursor-zoom-in'
-                  }
-                />
-              )
+              <div
+                className="w-full h-full flex items-center justify-center"
+                style={
+                  isFs && idx === currentIndex
+                    ? {
+                        transform: `translate3d(${zoomPan.x}px, ${zoomPan.y}px, 0) scale(${zoomScale})`,
+                        transformOrigin: 'center center',
+                        transition: isPinching ? 'none' : 'transform 160ms ease-out',
+                      }
+                    : undefined
+                }
+              >
+                {item.embedUrl ? (
+                  <HlsVideoPlayer
+                    src={item.embedUrl}
+                    poster={item.original}
+                    fullscreen={isFs}
+                  />
+                ) : (
+                  <img
+                    src={item.original}
+                    alt=""
+                    loading={idx === currentIndex ? 'eager' : 'lazy'}
+                    draggable={false}
+                    onClick={isFs ? undefined : enterFullscreen}
+                    className={
+                      isFs
+                        ? 'w-full h-full object-contain block'
+                        : 'w-full h-full object-contain block cursor-zoom-in'
+                    }
+                  />
+                )}
+              </div>
             ) : null}
           </div>
         );
@@ -499,9 +616,24 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
           aria-modal="true"
           aria-label="Fullscreen media viewer"
           onClick={() => setShowHud((h) => !h)}
-          onTouchStart={(e) => handleTouchStart(e, fsTrackRef.current)}
-          onTouchMove={(e) => handleTouchMove(e, fsTrackRef.current)}
+          onTouchStart={(e) => handleTouchStart(e, fsTrackRef.current, true)}
+          onTouchMove={(e) => handleTouchMove(e, fsTrackRef.current, true)}
           onTouchEnd={(e) => handleTouchEnd(e, fsTrackRef.current, true)}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            if (zoomScale > 1) resetZoom();
+            else setZoomScale(2.5);
+          }}
+          onWheel={(e) => {
+            if (!e.ctrlKey) return;
+            e.preventDefault();
+            const delta = -e.deltaY * 0.01;
+            setZoomScale((s) => {
+              const nextS = Math.min(4, Math.max(1, s + delta));
+              if (nextS <= 1.02) setZoomPan({ x: 0, y: 0 });
+              return nextS;
+            });
+          }}
         >
           {renderSlideTrack(true, fsTrackRef)}
 
