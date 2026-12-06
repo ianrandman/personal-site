@@ -43,7 +43,7 @@ function HlsVideoPlayer({
   if (!started) {
     return (
       <div
-        className="relative w-full flex items-center justify-center"
+        className="relative w-full h-full flex items-center justify-center"
         onClick={(e) => e.stopPropagation()}
       >
         <img
@@ -87,10 +87,20 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const [showHud, setShowHud] = useState(true);
   const [playing, setPlaying] = useState(false);
 
+  // Live finger-tracking state for fluid swiping
+  const [dragOffsetX, setDragOffsetX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
   const inlineThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const fsThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const lightboxRef = useRef<HTMLDivElement | null>(null);
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const stageWidthRef = useRef<number>(360);
+  const touchRef = useRef<{
+    startX: number;
+    startY: number;
+    startTime: number;
+    axis: 'x' | 'y' | null;
+  } | null>(null);
 
   const prev = useCallback(() => {
     setCurrentIndex((i) => (i > 0 ? i - 1 : items.length - 1));
@@ -118,8 +128,6 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     }
   }, []);
 
-  // Request native browser fullscreen when lightbox opens (hides mobile address bar)
-  // and intercept Android Back button (popstate) to close fullscreen instead of navigating away
   useEffect(() => {
     if (!fullscreen || !lightboxRef.current) return undefined;
     const el = lightboxRef.current;
@@ -151,22 +159,6 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
       window.removeEventListener('popstate', onPopState);
     };
   }, [fullscreen]);
-
-  // Preload adjacent images for instant navigation
-  useEffect(() => {
-    if (items.length <= 1) return;
-    const indices = [
-      (currentIndex + 1) % items.length,
-      (currentIndex - 1 + items.length) % items.length,
-    ];
-    indices.forEach((idx) => {
-      const item = items[idx];
-      if (item && !item.embedUrl) {
-        const img = new Image();
-        img.src = item.original;
-      }
-    });
-  }, [currentIndex, items]);
 
   useEffect(() => {
     if (!playing || items.length <= 1) return undefined;
@@ -209,47 +201,137 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   }, [prev, next, fullscreen, exitFullscreen]);
 
   if (items.length === 0) return null;
-  const current = items[currentIndex] || items[0];
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const t = e.touches[0];
+    if (!t) return;
+    stageWidthRef.current = e.currentTarget.clientWidth || 360;
+    touchRef.current = {
+      startX: t.clientX,
+      startY: t.clientY,
+      startTime: performance.now(),
+      axis: null,
+    };
+    setIsDragging(true);
+    setDragOffsetX(0);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const state = touchRef.current;
+    const t = e.touches[0];
+    if (!state || !t) return;
+
+    const dx = t.clientX - state.startX;
+    const dy = t.clientY - state.startY;
+
+    if (!state.axis && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+      state.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+    }
+
+    if (state.axis === 'x') {
+      // Gentle rubber-band resistance at the first/last slide edges
+      const atStartEdge = currentIndex === 0 && dx > 0;
+      const atEndEdge = currentIndex === items.length - 1 && dx < 0;
+      setDragOffsetX(atStartEdge || atEndEdge ? dx * 0.3 : dx);
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>, allowSwipeDownClose: boolean) => {
+    const state = touchRef.current;
+    const t = e.changedTouches[0];
+    touchRef.current = null;
+    setIsDragging(false);
+
+    if (!state || !t) {
+      setDragOffsetX(0);
+      return;
+    }
+
+    const dx = t.clientX - state.startX;
+    const dy = t.clientY - state.startY;
+    const elapsed = Math.max(1, performance.now() - state.startTime);
+    const velocity = Math.abs(dx) / elapsed; // px/ms
+
+    if (allowSwipeDownClose && state.axis === 'y' && dy > 90) {
+      setDragOffsetX(0);
+      exitFullscreen();
+      return;
+    }
+
+    if (state.axis === 'x') {
+      const threshold = stageWidthRef.current * 0.2;
+      const shouldAdvance = Math.abs(dx) > threshold || (velocity > 0.35 && Math.abs(dx) > 25);
+
+      if (shouldAdvance && dx < 0 && currentIndex < items.length - 1) {
+        setCurrentIndex((i) => i + 1);
+      } else if (shouldAdvance && dx > 0 && currentIndex > 0) {
+        setCurrentIndex((i) => i - 1);
+      }
+    }
+
+    setDragOffsetX(0);
+  };
+
+  const renderSlideTrack = (isFs: boolean) => (
+    <div
+      className={isFs ? 'flex w-full h-full items-center' : 'flex w-full items-center'}
+      style={{
+        transform: `translate3d(calc(${-currentIndex * 100}% + ${dragOffsetX}px), 0, 0)`,
+        transition: isDragging ? 'none' : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+        willChange: 'transform',
+      }}
+    >
+      {items.map((item, idx) => {
+        const shouldRender = Math.abs(idx - currentIndex) <= 2;
+        return (
+          <div
+            key={`${isFs ? 'fs' : 'in'}-slide-${idx}`}
+            className={
+              isFs
+                ? 'w-full h-full shrink-0 flex items-center justify-center'
+                : 'w-full shrink-0 flex items-center justify-center'
+            }
+          >
+            {shouldRender ? (
+              item.embedUrl ? (
+                <HlsVideoPlayer
+                  src={item.embedUrl}
+                  poster={item.original}
+                  fullscreen={isFs}
+                />
+              ) : (
+                <img
+                  src={item.original}
+                  alt=""
+                  loading={idx === currentIndex ? 'eager' : 'lazy'}
+                  draggable={false}
+                  onClick={isFs ? undefined : enterFullscreen}
+                  className={
+                    isFs
+                      ? 'w-full h-full object-contain block'
+                      : 'w-full h-auto max-h-[75vh] object-contain mx-auto block cursor-zoom-in'
+                  }
+                />
+              )
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
     <>
-      {/* Inline Carousel: natural aspect ratio (zero black bars in portrait or landscape) */}
+      {/* Inline Carousel: fluid finger-tracking track + natural aspect ratio (zero black bars) */}
       <div className="w-full select-none">
         <div
-          className="relative w-full flex items-center justify-center overflow-hidden"
-          onTouchStart={(e) => {
-            const t = e.touches[0];
-            touchStart.current = t ? { x: t.clientX, y: t.clientY } : null;
-          }}
-          onTouchEnd={(e) => {
-            if (!touchStart.current) return;
-            const t = e.changedTouches[0];
-            if (!t) return;
-            const dx = t.clientX - touchStart.current.x;
-            const dy = t.clientY - touchStart.current.y;
-            touchStart.current = null;
-            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-              if (dx > 0) prev();
-              else next();
-            }
-          }}
+          className="relative w-full overflow-hidden"
+          style={{ touchAction: 'pan-y' }}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={(e) => handleTouchEnd(e, false)}
         >
-          {current.embedUrl ? (
-            <HlsVideoPlayer
-              key={`inline-${currentIndex}-${current.embedUrl}`}
-              src={current.embedUrl}
-              poster={current.original}
-              fullscreen={false}
-            />
-          ) : (
-            <img
-              src={current.original}
-              alt=""
-              loading="lazy"
-              onClick={enterFullscreen}
-              className="w-full h-auto max-h-[75vh] object-contain mx-auto block cursor-zoom-in"
-            />
-          )}
+          {renderSlideTrack(false)}
 
           {items.length > 1 && (
             <div
@@ -340,7 +422,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
         )}
       </div>
 
-      {/* Fullscreen Lightbox: native requestFullscreen + floating overlay filmstrip (tap photo to toggle HUD) */}
+      {/* Fullscreen Lightbox: fluid finger-tracking track + native fullscreen + tap-to-hide filmstrip */}
       {fullscreen && (
         <div
           ref={lightboxRef}
@@ -350,45 +432,14 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
           aria-modal="true"
           aria-label="Fullscreen media viewer"
           onClick={() => setShowHud((h) => !h)}
-          onTouchStart={(e) => {
-            const t = e.touches[0];
-            touchStart.current = t ? { x: t.clientX, y: t.clientY } : null;
-          }}
-          onTouchEnd={(e) => {
-            if (!touchStart.current) return;
-            const t = e.changedTouches[0];
-            if (!t) return;
-            const dx = t.clientX - touchStart.current.x;
-            const dy = t.clientY - touchStart.current.y;
-            touchStart.current = null;
-            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-              if (dx > 0) prev();
-              else next();
-            } else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) {
-              exitFullscreen();
-            }
-          }}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={(e) => handleTouchEnd(e, true)}
         >
-          <div className="w-full h-full flex items-center justify-center">
-            {current.embedUrl ? (
-              <HlsVideoPlayer
-                key={`fs-${currentIndex}-${current.embedUrl}`}
-                src={current.embedUrl}
-                poster={current.original}
-                fullscreen
-              />
-            ) : (
-              <img
-                src={current.original}
-                alt=""
-                className="w-full h-full object-contain block"
-              />
-            )}
-          </div>
+          {renderSlideTrack(true)}
 
           {showHud && (
             <>
-              {/* Top floating bar */}
               <div
                 className="absolute top-0 left-0 right-0 flex items-center justify-between px-4 py-2.5 bg-gradient-to-b from-black/75 to-transparent"
                 onClick={(e) => e.stopPropagation()}
@@ -426,7 +477,6 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
                 </div>
               </div>
 
-              {/* Prev / Next arrows */}
               {items.length > 1 && (
                 <>
                   <button
@@ -454,7 +504,6 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
                 </>
               )}
 
-              {/* Floating translucent bottom filmstrip (overlays bottom edge; tap photo to hide) */}
               {items.length > 1 && (
                 <div
                   className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent pt-4 pb-2 px-3"
