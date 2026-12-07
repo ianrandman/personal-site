@@ -9,6 +9,7 @@ import { KML } from 'ol/format';
 import VectorSource from 'ol/source/Vector';
 import VectorImageLayer from 'ol/layer/VectorImage';
 import { Stroke, Style } from 'ol/style';
+import Kinetic from 'ol/Kinetic';
 import { defaults, DragPan, PinchRotate } from 'ol/interaction';
 import { platformModifierKeyOnly } from 'ol/events/condition';
 import { isIOS } from '../lib/config';
@@ -150,6 +151,7 @@ export default function RideMap({
     controls.push(gestureCtrl);
 
     const dragPan: DragPan = new DragPan({
+      kinetic: new Kinetic(-0.003, 0.03, 100),
       condition(mapBrowserEvent): boolean {
         if (
           !cooperativeRef.current ||
@@ -163,6 +165,7 @@ export default function RideMap({
         return dragPan.getPointerCount() === 2 || platformModifierKeyOnly(mapBrowserEvent);
       },
     });
+    const dblClickDragZoom = new DblClickDragZoom();
 
     const map = new Map({
       layers: [backgroundLayer, routeLayer],
@@ -173,9 +176,9 @@ export default function RideMap({
         smoothResolutionConstraint: false,
       }),
       controls,
-      interactions: defaults({ dragPan: false }).extend([
+      interactions: defaults({ dragPan: false, doubleClickZoom: false }).extend([
         dragPan,
-        new DblClickDragZoom(),
+        dblClickDragZoom,
       ]),
     });
 
@@ -203,6 +206,12 @@ export default function RideMap({
       }
     };
     const onTouchMove = (e: TouchEvent) => {
+      if (dblClickDragZoom.isGestureActive()) {
+        e.preventDefault();
+        touchStartPos = null;
+        setShowGestureHint(false);
+        return;
+      }
       if (e.touches.length >= 2) {
         e.preventDefault();
         setShowGestureHint(false);

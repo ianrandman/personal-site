@@ -792,6 +792,8 @@ button.legacy-btn.blog-scroll-map-btn {
 #map.divFixedClass .ol-viewport,
 #map.free-pan,
 #map.free-pan .ol-viewport,
+#map.dbl-tap-active,
+#map.dbl-tap-active .ol-viewport,
 #map:fullscreen,
 #map:fullscreen .ol-viewport,
 #map .ol-control {
