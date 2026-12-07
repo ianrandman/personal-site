@@ -845,6 +845,12 @@ button.legacy-btn:disabled {
   top: 272px;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  #map .gesture-toggle {
+    display: none;
+  }
+}
+
 .hamburger-link {
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
