@@ -394,6 +394,13 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       if (!e.origin.includes('strava')) return;
       let data = e.data;
       if (typeof data === 'string') {
+        if (data.startsWith('[iFrameSizer]')) {
+          const h = Number(data.split(':')[1]);
+          if (Number.isFinite(h) && h > 250 && h < 2000) {
+            setStravaHeight(h);
+          }
+          return;
+        }
         try {
           data = JSON.parse(data);
         } catch {
@@ -401,7 +408,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
         }
       }
       const h = typeof data?.height === 'number' ? data.height : Number(data?.height);
-      if (Number.isFinite(h) && h > 300 && h < 2000) {
+      if (Number.isFinite(h) && h > 250 && h < 2000) {
         setStravaHeight(h);
       }
     };
