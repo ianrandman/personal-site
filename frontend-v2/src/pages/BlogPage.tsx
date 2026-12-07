@@ -239,7 +239,15 @@ export default function BlogPage({ ride }: { ride: Ride }) {
         btn.appendChild(badge);
       }
 
+      let downPos: { x: number; y: number } | null = null;
+      btn.addEventListener('pointerdown', (e) => {
+        downPos = e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
+      });
       btn.addEventListener('click', (e) => {
+        if (downPos) {
+          const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+          if (moved > 8) return;
+        }
         e.stopPropagation();
         highlightPin(pinIndex);
         ctx.map.getView().animate({ center: coords3857, duration: 300 });
@@ -248,7 +256,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       const overlay = new Overlay({
         position: coords3857,
         element: btn,
-        stopEvent: true,
+        stopEvent: false,
       });
       ctx.map.addOverlay(overlay);
       refs.photoOverlays.push({ overlay, el: btn });
