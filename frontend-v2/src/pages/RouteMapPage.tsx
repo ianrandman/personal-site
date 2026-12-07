@@ -428,14 +428,17 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
               <RouteIcon size={13} className="text-[#2e59ba] shrink-0" />
               <span className="truncate">Distance</span>
             </div>
-            <div
-              className={`text-[#3c3b3b] font-bold leading-tight tabular-nums text-lg sm:text-2xl ${
-                isMapLoading ? 'opacity-40' : ''
-              }`}
-            >
-              {isMapLoading ? '—' : miles}
-              {!isMapLoading && (
-                <span className="text-xs sm:text-sm font-normal text-[#646464] ml-0.5">mi</span>
+            <div className="text-[#3c3b3b] font-bold leading-tight tabular-nums text-lg sm:text-2xl">
+              {isMapLoading ? (
+                <span
+                  className="inline-block h-6 sm:h-7 w-16 rounded bg-black/10 animate-pulse align-middle"
+                  aria-label="Loading distance"
+                />
+              ) : (
+                <>
+                  {miles}
+                  <span className="text-xs sm:text-sm font-normal text-[#646464] ml-0.5">mi</span>
+                </>
               )}
             </div>
           </div>
@@ -453,14 +456,17 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
               <Mountain size={13} className="text-[#2e59ba] shrink-0" />
               <span className="truncate">Elevation</span>
             </div>
-            <div
-              className={`text-[#3c3b3b] font-bold leading-tight tabular-nums text-lg sm:text-2xl ${
-                isMapLoading ? 'opacity-40' : ''
-              }`}
-            >
-              {isMapLoading ? '—' : elevFt}
-              {!isMapLoading && (
-                <span className="text-xs sm:text-sm font-normal text-[#646464] ml-0.5">ft</span>
+            <div className="text-[#3c3b3b] font-bold leading-tight tabular-nums text-lg sm:text-2xl">
+              {isMapLoading ? (
+                <span
+                  className="inline-block h-6 sm:h-7 w-16 rounded bg-black/10 animate-pulse align-middle"
+                  aria-label="Loading elevation"
+                />
+              ) : (
+                <>
+                  {elevFt}
+                  <span className="text-xs sm:text-sm font-normal text-[#646464] ml-0.5">ft</span>
+                </>
               )}
             </div>
           </div>
@@ -478,14 +484,17 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
               <Gauge size={13} className="text-[#2e59ba] shrink-0" />
               <span className="truncate">Avg Speed</span>
             </div>
-            <div
-              className={`text-[#3c3b3b] font-bold leading-tight tabular-nums text-lg sm:text-2xl ${
-                isMapLoading ? 'opacity-40' : ''
-              }`}
-            >
-              {isMapLoading ? '—' : avgMph}
-              {!isMapLoading && (
-                <span className="text-xs sm:text-sm font-normal text-[#646464] ml-0.5">mph</span>
+            <div className="text-[#3c3b3b] font-bold leading-tight tabular-nums text-lg sm:text-2xl">
+              {isMapLoading ? (
+                <span
+                  className="inline-block h-6 sm:h-7 w-14 rounded bg-black/10 animate-pulse align-middle"
+                  aria-label="Loading average speed"
+                />
+              ) : (
+                <>
+                  {avgMph}
+                  <span className="text-xs sm:text-sm font-normal text-[#646464] ml-0.5">mph</span>
+                </>
               )}
             </div>
           </div>

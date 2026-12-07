@@ -760,7 +760,16 @@ button.legacy-btn:disabled {
 
 /* Map Controls */
 #map,
-#map .ol-viewport,
+#map .ol-viewport {
+  touch-action: pan-y;
+}
+
+#map.divFixedClass,
+#map.divFixedClass .ol-viewport,
+#map.free-pan,
+#map.free-pan .ol-viewport,
+#map:fullscreen,
+#map:fullscreen .ol-viewport,
 #map .ol-control {
   touch-action: none;
 }
@@ -826,6 +835,14 @@ button.legacy-btn:disabled {
 
 #map .photos-toggle {
   top: 228px;
+}
+
+#map .gesture-toggle {
+  top: 228px;
+}
+
+#map.has-photos-toggle .gesture-toggle {
+  top: 272px;
 }
 
 .hamburger-link {

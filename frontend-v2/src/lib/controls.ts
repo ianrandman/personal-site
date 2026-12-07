@@ -3,6 +3,7 @@ import { Control } from 'ol/control';
 interface ControlOptions {
   target?: HTMLElement | string;
   parentFn: () => boolean | void;
+  initiallyActive?: boolean;
 }
 
 function createToggleControl(
@@ -17,7 +18,7 @@ function createToggleControl(
   button.title = title;
 
   const element = document.createElement('div');
-  element.className = `${className} ol-unselectable ol-control`;
+  element.className = `${className} ol-unselectable ol-control${options.initiallyActive ? ' is-active' : ''}`;
   element.appendChild(button);
 
   const control = new Control({
@@ -59,4 +60,16 @@ export function createFullscreenControl(parentFn: () => boolean | void) {
 
 export function createPhotosControl(parentFn: () => boolean | void) {
   return createToggleControl('photos-toggle', '&#x1F4F7;', 'Toggle Photos on Map', { parentFn });
+}
+
+export function createGestureToggleControl(
+  parentFn: () => boolean | void,
+  initiallyActive = false,
+) {
+  return createToggleControl(
+    'gesture-toggle',
+    '&#x270B;',
+    'Toggle 1-Finger Map Pan (vs. Page Scroll)',
+    { parentFn, initiallyActive },
+  );
 }

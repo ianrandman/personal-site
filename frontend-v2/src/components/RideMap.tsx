@@ -9,11 +9,13 @@ import { KML } from 'ol/format';
 import VectorSource from 'ol/source/Vector';
 import VectorImageLayer from 'ol/layer/VectorImage';
 import { Stroke, Style } from 'ol/style';
-import { defaults, PinchRotate } from 'ol/interaction';
+import { defaults, DragPan, PinchRotate } from 'ol/interaction';
+import { platformModifierKeyOnly } from 'ol/events/condition';
 import { isIOS } from '../lib/config';
 import {
   createBikeOverlayControl,
   createFullscreenControl,
+  createGestureToggleControl,
   createPhotosControl,
   createSatelliteControl,
 } from '../lib/controls';
@@ -49,10 +51,29 @@ export default function RideMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Map | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showGestureHint, setShowGestureHint] = useState(false);
+  const [cooperativeGestures, setCooperativeGestures] = useState(() => {
+    try {
+      return localStorage.getItem('map_cooperative_gestures') !== 'false';
+    } catch {
+      return true;
+    }
+  });
 
+  const isFullscreenRef = useRef(false);
+  const cooperativeRef = useRef(cooperativeGestures);
+  const hintTimerRef = useRef<number | null>(null);
   const isSatelliteRef = useRef(false);
   const bikeOverlayRef = useRef(false);
   const photosVisibleRef = useRef(true);
+
+  useEffect(() => {
+    isFullscreenRef.current = isFullscreen;
+  }, [isFullscreen]);
+
+  useEffect(() => {
+    cooperativeRef.current = cooperativeGestures;
+  }, [cooperativeGestures]);
 
   useEffect(() => {
     const osmSource = new XYZ({
@@ -112,6 +133,35 @@ export default function RideMap({
       controls.push(photosCtrl);
     }
 
+    const gestureCtrl = createGestureToggleControl(() => {
+      const next = !cooperativeRef.current;
+      cooperativeRef.current = next;
+      setCooperativeGestures(next);
+      setShowGestureHint(false);
+      try {
+        localStorage.setItem('map_cooperative_gestures', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return !next; // highlighted when 1-finger free-pan mode is enabled
+    }, !cooperativeRef.current);
+    controls.push(gestureCtrl);
+
+    const dragPan: DragPan = new DragPan({
+      condition(mapBrowserEvent): boolean {
+        if (
+          !cooperativeRef.current ||
+          isFullscreenRef.current ||
+          document.fullscreenElement
+        ) {
+          return true;
+        }
+        const orig = mapBrowserEvent.originalEvent as PointerEvent | undefined;
+        if (orig && orig.pointerType !== 'touch') return true;
+        return dragPan.getPointerCount() === 2 || platformModifierKeyOnly(mapBrowserEvent);
+      },
+    });
+
     const map = new Map({
       layers: [backgroundLayer, routeLayer],
       view: new View({
@@ -121,7 +171,10 @@ export default function RideMap({
         smoothResolutionConstraint: false,
       }),
       controls,
-      interactions: defaults().extend([new DblClickDragZoom()]),
+      interactions: defaults({ dragPan: false }).extend([
+        dragPan,
+        new DblClickDragZoom(),
+      ]),
     });
 
     const pinchRotate = map
@@ -138,26 +191,65 @@ export default function RideMap({
     const cleanup = onMapReady({ map, routeLayer, backgroundLayer });
 
     const containerEl = containerRef.current;
-    const preventPagePinchZoom = (e: TouchEvent) => {
-      if (e.touches.length >= 2) {
-        e.preventDefault();
+    let touchStartPos: { x: number; y: number } | null = null;
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        touchStartPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      } else {
+        touchStartPos = null;
+        setShowGestureHint(false);
       }
     };
-    containerEl?.addEventListener('touchmove', preventPagePinchZoom, { passive: false });
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        setShowGestureHint(false);
+        return;
+      }
+      if (
+        e.touches.length === 1 &&
+        touchStartPos &&
+        cooperativeRef.current &&
+        !isFullscreenRef.current &&
+        !document.fullscreenElement
+      ) {
+        const dx = Math.abs(e.touches[0].clientX - touchStartPos.x);
+        const dy = Math.abs(e.touches[0].clientY - touchStartPos.y);
+        if (dx > 12 || dy > 12) {
+          touchStartPos = null;
+          setShowGestureHint(true);
+          if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
+          hintTimerRef.current = window.setTimeout(() => setShowGestureHint(false), 1400);
+        }
+      }
+    };
+    containerEl?.addEventListener('touchstart', onTouchStart, { passive: true });
+    containerEl?.addEventListener('touchmove', onTouchMove, { passive: false });
 
     return () => {
-      containerEl?.removeEventListener('touchmove', preventPagePinchZoom);
+      containerEl?.removeEventListener('touchstart', onTouchStart);
+      containerEl?.removeEventListener('touchmove', onTouchMove);
+      if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
       cleanup?.();
       map.setTarget(undefined);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kmlUrl]);
 
+  const mapClasses = [
+    'relative',
+    isFullscreen ? 'divFixedClass' : '',
+    !cooperativeGestures ? 'free-pan' : '',
+    showPhotosToggle ? 'has-photos-toggle' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <div
       id="map"
       ref={containerRef}
-      className={isFullscreen ? 'divFixedClass relative' : 'relative'}
+      className={mapClasses}
       style={{
         width: '100%',
         height: isFullscreen ? '100vh' : '70vh',
@@ -191,6 +283,17 @@ export default function RideMap({
         >
           <Loader2 size={28} className="animate-spin" />
           <span className="text-sm font-medium tracking-wide">{loadingLabel}</span>
+        </div>
+      )}
+
+      {showGestureHint && !loading && (
+        <div
+          className="absolute inset-0 z-[1001] flex items-center justify-center bg-black/30 pointer-events-none transition-opacity duration-200"
+          aria-live="polite"
+        >
+          <span className="px-4 py-2 rounded-md bg-black/75 text-white text-sm font-medium shadow-lg">
+            Use two fingers to move the map
+          </span>
         </div>
       )}
 
