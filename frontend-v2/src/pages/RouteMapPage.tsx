@@ -106,6 +106,7 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
   const [totalElevationGain, setTotalElevationGain] = useState(0);
   const [totalMovingTime, setTotalMovingTime] = useState(Infinity);
   const [hoverLabel, setHoverLabel] = useState<string | null>(null);
+  const [isMapLoading, setIsMapLoading] = useState(true);
 
   const handleMapReady = useCallback(
     ({ map, routeLayer }: RideMapContext) => {
@@ -376,8 +377,11 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
           );
           updateLocation(null, false, activities);
           putRiddenRoute(activities);
+          setIsMapLoading(false);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setIsMapLoading(false);
+        });
 
       return () => {
         cancelled = true;
@@ -439,6 +443,8 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
           kmlUrl={`${BACKEND_API_BASE_URL}/static/kmls/${ride.codename}.kml`}
           onMapReady={handleMapReady}
           hoverLabel={hoverLabel}
+          loading={isMapLoading}
+          loadingLabel="Loading route map..."
         />
       </article>
     </MainLayout>

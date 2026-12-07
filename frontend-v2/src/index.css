@@ -699,13 +699,13 @@ button.legacy-btn:disabled {
   }
 }
 
-/* Gallery thumbnails scrollbar & uniform 69px height */
+/* Gallery thumbnails scrollbar & uniform 64px height */
 .image-gallery-thumbnails {
   overflow-x: auto;
   overflow-y: hidden;
   display: flex;
-  gap: 6px;
-  padding: 6px 0;
+  gap: 2px;
+  padding: 4px 0;
 }
 
 .image-gallery-thumbnails::-webkit-scrollbar {

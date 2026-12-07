@@ -10,7 +10,7 @@ import { Point } from 'ol/geom';
 import { fromLonLat } from 'ol/proj';
 import { Icon, Stroke, Style } from 'ol/style';
 import ReactMarkdown from 'react-markdown';
-import { Map as MapIcon } from 'lucide-react';
+import { Loader2, Map as MapIcon } from 'lucide-react';
 
 import MainLayout from '../layouts/MainLayout';
 import MediaGallery, { type MediaItem } from '../components/MediaGallery';
@@ -50,6 +50,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
   const [mediaItems, setMediaItems] = useState<MediaItem[] | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [stravaHeight, setStravaHeight] = useState<number | null>(null);
+  const [isMapLoading, setIsMapLoading] = useState(true);
 
   const activitiesRef = useRef<StravaActivity[] | null>(null);
   const scrollStateRef = useRef<{ id: string; offset: number } | null>(null);
@@ -170,6 +171,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     ctx.map.getView().fit(extent);
     const z = ctx.map.getView().getZoom();
     if (z !== undefined) ctx.map.getView().setZoom(z - 0.5);
+    setIsMapLoading(false);
   }, []);
 
   const loadActivityDetails = useCallback(
@@ -182,6 +184,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
         return;
       }
       setMediaItems(null);
+      setIsMapLoading(true);
       fetchBackend(`/strava?id=${target.id}&get_polyline=True&get_media=True`)
         .then((r) => r.json())
         .then((fullActivity: StravaActivity) => {
@@ -189,7 +192,9 @@ export default function BlogPage({ ride }: { ride: Ride }) {
           setActivities([...list]);
           applyActivityToView(fullActivity);
         })
-        .catch(() => {});
+        .catch(() => {
+          setIsMapLoading(false);
+        });
     },
     [applyActivityToView],
   );
@@ -384,7 +389,12 @@ export default function BlogPage({ ride }: { ride: Ride }) {
           </div>
         </header>
 
-        {!activities && <h3>Loading blog...</h3>}
+        {!activities && (
+          <div className="flex items-center gap-2.5 py-6 text-[#646464]">
+            <Loader2 size={20} className="animate-spin" />
+            <span className="text-base font-medium">Loading blog...</span>
+          </div>
+        )}
         {activities && activities.length === 0 && (
           <h3>No blogs yet for this activity. Please come back later.</h3>
         )}
@@ -416,7 +426,12 @@ export default function BlogPage({ ride }: { ride: Ride }) {
             <hr />
 
             <div>
-              {!mediaItems && <h3>Loading media...</h3>}
+              {!mediaItems && (
+                <div className="flex items-center gap-2.5 py-6 text-[#646464]">
+                  <Loader2 size={18} className="animate-spin" />
+                  <span className="text-sm font-medium">Loading media...</span>
+                </div>
+              )}
               {mediaItems && <MediaGallery key={currentActivity.id} items={mediaItems} />}
             </div>
 
@@ -449,6 +464,8 @@ export default function BlogPage({ ride }: { ride: Ride }) {
             <RideMap
               kmlUrl={`${BACKEND_API_BASE_URL}/static/kmls/${ride.codename}.kml`}
               showPhotosToggle
+              loading={isMapLoading}
+              loadingLabel="Loading activity trace..."
               onTogglePhotos={(visible) => {
                 displayPhotosRef.current = visible;
                 mapLayersRef.current?.photoLayers.forEach((pl) => pl.setVisible(visible));

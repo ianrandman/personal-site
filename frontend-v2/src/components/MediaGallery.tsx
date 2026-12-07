@@ -659,7 +659,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
         >
           {renderSlideTrack(false, inlineTrackRef)}
 
-          {items.length > 1 && (
+          {items.length > 1 && !isInlinePinching && inlineZoomScale <= 1 && (
             <div
               className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-xs font-medium text-white/95 bg-black/55 backdrop-blur-xs pointer-events-none"
               style={{ letterSpacing: '0.04em' }}
@@ -668,28 +668,30 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
             </div>
           )}
 
-          <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
-            {items.length > 1 && (
+          {!isInlinePinching && inlineZoomScale <= 1 && (
+            <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+              {items.length > 1 && (
+                <button
+                  type="button"
+                  aria-label={playing ? 'Pause slideshow' : 'Play slideshow'}
+                  onClick={() => setPlaying((p) => !p)}
+                  className="gallery-pill-btn"
+                >
+                  {playing ? <Pause size={15} /> : <Play size={15} />}
+                </button>
+              )}
               <button
                 type="button"
-                aria-label={playing ? 'Pause slideshow' : 'Play slideshow'}
-                onClick={() => setPlaying((p) => !p)}
+                aria-label="Open fullscreen"
+                onClick={enterFullscreen}
                 className="gallery-pill-btn"
               >
-                {playing ? <Pause size={15} /> : <Play size={15} />}
+                <Maximize2 size={15} />
               </button>
-            )}
-            <button
-              type="button"
-              aria-label="Open fullscreen"
-              onClick={enterFullscreen}
-              className="gallery-pill-btn"
-            >
-              <Maximize2 size={15} />
-            </button>
-          </div>
+            </div>
+          )}
 
-          {items.length > 1 && (
+          {items.length > 1 && !isInlinePinching && inlineZoomScale <= 1 && (
             <>
               <button
                 type="button"
@@ -779,7 +781,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
         >
           {renderSlideTrack(true, fsTrackRef)}
 
-          {showHud && (
+          {showHud && !isPinching && (
             <>
               <div
                 className="absolute top-0 left-0 right-0 flex items-center justify-between px-4 py-2.5 bg-gradient-to-b from-black/75 to-transparent"

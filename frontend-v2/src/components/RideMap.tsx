@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import Map from 'ol/Map';
 import View from 'ol/View';
 import TileLayer from 'ol/layer/Tile';
@@ -30,6 +31,8 @@ interface RideMapProps {
   onTogglePhotos?: (visible: boolean) => void;
   onMapReady: (ctx: RideMapContext) => (() => void) | void;
   hoverLabel?: string | null;
+  loading?: boolean;
+  loadingLabel?: string;
 }
 
 export default function RideMap({
@@ -38,6 +41,8 @@ export default function RideMap({
   onTogglePhotos,
   onMapReady,
   hoverLabel = null,
+  loading = false,
+  loadingLabel = 'Loading map...',
 }: RideMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Map | null>(null);
@@ -147,7 +152,7 @@ export default function RideMap({
         height: isFullscreen ? '100vh' : '70vh',
       }}
     >
-      {hoverLabel && (
+      {hoverLabel && !loading && (
         <div
           style={{
             position: 'absolute',
@@ -165,6 +170,16 @@ export default function RideMap({
           }}
         >
           {hoverLabel}
+        </div>
+      )}
+
+      {loading && (
+        <div
+          className="absolute inset-0 z-[1001] flex flex-col items-center justify-center gap-2 bg-black/45 backdrop-blur-[1px] text-white"
+          aria-live="polite"
+        >
+          <Loader2 size={28} className="animate-spin" />
+          <span className="text-sm font-medium tracking-wide">{loadingLabel}</span>
         </div>
       )}
     </div>
