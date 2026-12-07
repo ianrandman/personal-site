@@ -73,6 +73,8 @@ export default function BlogPage({ ride }: { ride: Ride }) {
   const mapGalleryRef = useRef<MediaGalleryHandle | null>(null);
   const mapSectionRef = useRef<HTMLDivElement | null>(null);
   const displayPhotosRef = useRef(true);
+  const pendingPinClickTimerRef = useRef<number | null>(null);
+  const suppressPinClickUntilRef = useRef(0);
 
   const mapLayersRef = useRef<{
     ctx: RideMapContext;
@@ -119,6 +121,24 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       startLayer,
       endLayer,
       photoOverlays: [],
+    };
+
+    const targetEl = ctx.map.getTargetElement();
+    const onMapPointerDown = () => {
+      if (pendingPinClickTimerRef.current !== null) {
+        window.clearTimeout(pendingPinClickTimerRef.current);
+        pendingPinClickTimerRef.current = null;
+        suppressPinClickUntilRef.current = performance.now() + 400;
+      }
+    };
+    targetEl?.addEventListener('pointerdown', onMapPointerDown, { capture: true });
+
+    return () => {
+      targetEl?.removeEventListener('pointerdown', onMapPointerDown, { capture: true });
+      if (pendingPinClickTimerRef.current !== null) {
+        window.clearTimeout(pendingPinClickTimerRef.current);
+        pendingPinClickTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -254,9 +274,20 @@ export default function BlogPage({ ride }: { ride: Ride }) {
           if (moved > 8) return;
         }
         e.stopPropagation();
-        highlightPin(pinIndex);
-        mapGalleryRef.current?.goTo(pinIndex);
-        centerMapOnPin(coords3857);
+        if (performance.now() < suppressPinClickUntilRef.current) {
+          return;
+        }
+        if (pendingPinClickTimerRef.current !== null) {
+          window.clearTimeout(pendingPinClickTimerRef.current);
+          pendingPinClickTimerRef.current = null;
+          return;
+        }
+        pendingPinClickTimerRef.current = window.setTimeout(() => {
+          pendingPinClickTimerRef.current = null;
+          highlightPin(pinIndex);
+          mapGalleryRef.current?.goTo(pinIndex);
+          centerMapOnPin(coords3857);
+        }, 320);
       });
 
       const overlay = new Overlay({
