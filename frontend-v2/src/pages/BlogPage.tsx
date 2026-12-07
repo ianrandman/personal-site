@@ -246,9 +246,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     });
 
     setMapPins(pins);
-    ctx.map.getView().fit(extent);
-    const z = ctx.map.getView().getZoom();
-    if (z !== undefined) ctx.map.getView().setZoom(z - 0.5);
+    ctx.map.getView().fit(extent, { padding: [48, 48, 48, 48], maxZoom: 16 });
     setIsMapLoading(false);
   }, [highlightPin]);
 
@@ -544,6 +542,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
             <RideMap
               kmlUrl={`${BACKEND_API_BASE_URL}/static/kmls/${ride.codename}.kml`}
               showPhotosToggle
+              hideWhileLoading
               loading={isMapLoading}
               loadingLabel="Loading activity trace..."
               onTogglePhotos={(visible) => {

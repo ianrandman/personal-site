@@ -35,6 +35,7 @@ interface RideMapProps {
   hoverLabel?: string | null;
   loading?: boolean;
   loadingLabel?: string;
+  hideWhileLoading?: boolean;
   children?: ReactNode;
 }
 
@@ -46,6 +47,7 @@ export default function RideMap({
   hoverLabel = null,
   loading = false,
   loadingLabel = 'Loading map...',
+  hideWhileLoading = false,
   children,
 }: RideMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -247,57 +249,73 @@ export default function RideMap({
 
   return (
     <div
-      id="map"
-      ref={containerRef}
-      className={mapClasses}
+      className="relative w-full"
       style={{
-        width: '100%',
         height: isFullscreen ? '100vh' : '70vh',
+        touchAction: isFullscreen || !cooperativeGestures ? 'none' : 'pan-y',
       }}
     >
-      {hoverLabel && !loading && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 8,
-            right: 8,
-            zIndex: 1000,
-            backgroundColor: 'rgba(255, 255, 255, 0.94)',
-            color: '#3c3b3b',
-            padding: '4px 10px',
-            borderRadius: 4,
-            fontSize: '0.8em',
-            fontWeight: 600,
-            boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
-            pointerEvents: 'none',
-          }}
-        >
-          {hoverLabel}
-        </div>
-      )}
+      <div
+        id="map"
+        ref={containerRef}
+        className={mapClasses}
+        style={{
+          width: '100%',
+          height: '100%',
+          opacity: hideWhileLoading && loading ? 0 : 1,
+          transition: 'opacity 180ms ease',
+        }}
+      >
+        {hoverLabel && !loading && (
+          <div
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              zIndex: 1000,
+              backgroundColor: 'rgba(255, 255, 255, 0.94)',
+              color: '#3c3b3b',
+              padding: '4px 10px',
+              borderRadius: 4,
+              fontSize: '0.8em',
+              fontWeight: 600,
+              boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
+              pointerEvents: 'none',
+            }}
+          >
+            {hoverLabel}
+          </div>
+        )}
+
+        {showGestureHint && !loading && (
+          <div
+            className="absolute inset-0 z-[1001] flex items-center justify-center bg-black/30 pointer-events-none transition-opacity duration-200"
+            style={{ touchAction: 'none' }}
+            aria-live="polite"
+          >
+            <span className="px-4 py-2 rounded-md bg-black/75 text-white text-sm font-medium shadow-lg">
+              Use two fingers to move the map
+            </span>
+          </div>
+        )}
+
+        {children}
+      </div>
 
       {loading && (
         <div
-          className="absolute inset-0 z-[1001] flex flex-col items-center justify-center gap-2 bg-black/45 backdrop-blur-[1px] text-white"
+          className={`absolute inset-0 z-[1001] flex flex-col items-center justify-center gap-2 ${
+            hideWhileLoading
+              ? 'bg-[#fafafa] border border-black/10 text-[#646464]'
+              : 'bg-black/45 backdrop-blur-[1px] text-white'
+          }`}
+          style={{ touchAction: 'none' }}
           aria-live="polite"
         >
           <Loader2 size={28} className="animate-spin" />
           <span className="text-sm font-medium tracking-wide">{loadingLabel}</span>
         </div>
       )}
-
-      {showGestureHint && !loading && (
-        <div
-          className="absolute inset-0 z-[1001] flex items-center justify-center bg-black/30 pointer-events-none transition-opacity duration-200"
-          aria-live="polite"
-        >
-          <span className="px-4 py-2 rounded-md bg-black/75 text-white text-sm font-medium shadow-lg">
-            Use two fingers to move the map
-          </span>
-        </div>
-      )}
-
-      {children}
     </div>
   );
 }

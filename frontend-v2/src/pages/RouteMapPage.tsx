@@ -179,12 +179,16 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
       map.addLayer(endPointVector);
 
       map.on('click', (e) => {
-        map.forEachFeatureAtPixel(e.pixel, (feature) => {
-          if (feature.get('activity') === undefined) return;
-          navigate(`/rides/${ride.codename}/blog`, {
-            state: { activity_num: feature.get('activity_num') },
-          });
-        });
+        map.forEachFeatureAtPixel(
+          e.pixel,
+          (feature) => {
+            if (feature.get('activity') === undefined) return;
+            navigate(`/rides/${ride.codename}/blog`, {
+              state: { activity_num: feature.get('activity_num') },
+            });
+          },
+          { hitTolerance: 8 },
+        );
       });
 
       map.on('pointermove', (e) => {
@@ -194,14 +198,18 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
           .forEach((f) => f.setStyle(undefined));
 
         let hoveredName: string | null = null;
-        map.forEachFeatureAtPixel(e.pixel, (feature) => {
-          if (!(feature instanceof Feature) || feature.get('activity') === undefined || hoveredName) {
-            return;
-          }
-          const act = feature.get('activity') as ActivitySummary;
-          hoveredName = act.name;
-          feature.setStyle(new Style({ stroke: new Stroke({ width: 8, color: 'blue' }) }));
-        });
+        map.forEachFeatureAtPixel(
+          e.pixel,
+          (feature) => {
+            if (!(feature instanceof Feature) || feature.get('activity') === undefined || hoveredName) {
+              return;
+            }
+            const act = feature.get('activity') as ActivitySummary;
+            hoveredName = act.name;
+            feature.setStyle(new Style({ stroke: new Stroke({ width: 8, color: 'blue' }) }));
+          },
+          { hitTolerance: 8 },
+        );
 
         setHoverLabel(hoveredName);
         const targetEl = map.getTargetElement();
@@ -293,9 +301,7 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
         if (activities.length === 0) {
           const kmlExtent = routeLayer.getSource()?.getExtent();
           if (kmlExtent && kmlExtent.every(Number.isFinite)) {
-            map.getView().fit(kmlExtent);
-            const z = map.getView().getZoom();
-            if (z !== undefined) map.getView().setZoom(z - 0.5);
+            map.getView().fit(kmlExtent, { padding: [48, 48, 48, 48], maxZoom: 16 });
           }
           return;
         }
@@ -330,9 +336,7 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
         endPointVector.getSource()?.addFeatures(endPointFeatures);
 
         if (extent) {
-          map.getView().fit(extent);
-          const z = map.getView().getZoom();
-          if (z !== undefined) map.getView().setZoom(z - 0.5);
+          map.getView().fit(extent, { padding: [48, 48, 48, 48], maxZoom: 16 });
         }
       };
 
