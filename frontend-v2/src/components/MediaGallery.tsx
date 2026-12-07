@@ -569,7 +569,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   };
 
   const renderSlideTrack = (isFs: boolean, trackRef: React.RefObject<HTMLDivElement | null>) => {
-    const inlineExpanded = !isFs && inlineZoomScale > 1;
+    const inlineExpanded = !isFs && (isInlinePinching || inlineZoomScale > 1);
     return (
       <div
         ref={trackRef}
@@ -588,7 +588,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
               key={`${isFs ? 'fs' : 'in'}-slide-${idx}`}
               className={`w-full h-full shrink-0 flex items-center justify-center ${
                 inlineExpanded && isCurrent ? 'overflow-visible relative z-[9999]' : 'overflow-hidden'
-              }`}
+              } ${inlineExpanded && !isCurrent ? 'opacity-0 pointer-events-none' : ''}`}
             >
               {shouldRender ? (
                 <div
