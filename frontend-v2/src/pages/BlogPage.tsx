@@ -418,7 +418,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     };
 
     return (
-      <div>
+      <div className="blog-nav-buttons">
         <a
           style={{ borderBottom: 0 }}
           href={
@@ -456,10 +456,10 @@ export default function BlogPage({ ride }: { ride: Ride }) {
             <MapIcon size={14} /> {btnId !== '2' ? 'Route' : ''}
           </button>
         </Link>
-        {btnId !== '2' && (
+        {btnId === '0' && (
           <button
             type="button"
-            className="legacy-btn"
+            className="legacy-btn blog-scroll-map-btn"
             aria-label="Scroll to map"
             title="Scroll to map"
             onClick={() => {
@@ -470,7 +470,8 @@ export default function BlogPage({ ride }: { ride: Ride }) {
               window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
             }}
           >
-            <ArrowDown size={14} />
+            <ArrowDown size={13} strokeWidth={2.25} />
+            <MapIcon size={14} />
           </button>
         )}
       </div>
