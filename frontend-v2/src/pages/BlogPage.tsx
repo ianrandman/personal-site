@@ -139,6 +139,9 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       el.style.borderColor = active ? '#2e59ba' : '#ffffff';
       el.style.transform = active ? 'translate(-50%, -50%) scale(1.22)' : 'translate(-50%, -50%) scale(1)';
       el.style.zIndex = active ? '50' : '10';
+      if (el.parentElement) {
+        el.parentElement.style.zIndex = active ? '50' : '';
+      }
     });
   }, []);
 
