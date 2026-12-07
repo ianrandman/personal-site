@@ -11,7 +11,7 @@ import { Point } from 'ol/geom';
 import { fromLonLat } from 'ol/proj';
 import { Icon, Stroke, Style } from 'ol/style';
 import ReactMarkdown from 'react-markdown';
-import { Loader2, Map as MapIcon, X } from 'lucide-react';
+import { ArrowDown, Loader2, Map as MapIcon, X } from 'lucide-react';
 
 import MainLayout from '../layouts/MainLayout';
 import MediaGallery, {
@@ -68,6 +68,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
   const scrollStateRef = useRef<{ id: string; offset: number } | null>(null);
   const stravaIframeRef = useRef<HTMLIFrameElement | null>(null);
   const mapGalleryRef = useRef<MediaGalleryHandle | null>(null);
+  const mapSectionRef = useRef<HTMLDivElement | null>(null);
   const displayPhotosRef = useRef(true);
 
   const mapLayersRef = useRef<{
@@ -455,6 +456,23 @@ export default function BlogPage({ ride }: { ride: Ride }) {
             <MapIcon size={14} /> {btnId !== '2' ? 'Route' : ''}
           </button>
         </Link>
+        {btnId !== '2' && (
+          <button
+            type="button"
+            className="legacy-btn"
+            aria-label="Scroll to map"
+            title="Scroll to map"
+            onClick={() => {
+              const el = mapSectionRef.current;
+              if (!el) return;
+              const navHeight = document.getElementById('header')?.offsetHeight ?? 56;
+              const top = el.getBoundingClientRect().top + window.scrollY - navHeight - 8;
+              window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+            }}
+          >
+            <ArrowDown size={14} />
+          </button>
+        )}
       </div>
     );
   };
@@ -551,7 +569,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
 
         {(!activities || activities.length > 0) && (
           <>
-            <div className="my-4">
+            <div ref={mapSectionRef} className="my-4">
               <div className="planned-line" /> Planned Route
               <br />
               <div className="ridden-line" /> Current Activity Route
