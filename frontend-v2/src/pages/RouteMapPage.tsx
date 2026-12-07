@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Gauge, Mountain, Route as RouteIcon } from 'lucide-react';
 import View from 'ol/View';
 import { Polyline } from 'ol/format';
 import VectorLayer from 'ol/layer/Vector';
@@ -413,9 +414,82 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
           </div>
         </header>
 
-        <p>
-          Rode {miles}mi | Total Elevation Gain: {elevFt}ft | Average Speed: {avgMph}mph
-        </p>
+        <div className="grid grid-cols-3 divide-x divide-black/10 border border-black/15 rounded-md bg-[#fafafa] my-4">
+          <div className="px-2.5 py-3 sm:px-4 sm:py-3.5 text-center">
+            <div
+              className="flex items-center justify-center gap-1 text-[#646464] uppercase mb-1"
+              style={{
+                fontFamily: '"Raleway", Helvetica, sans-serif',
+                fontSize: '0.62em',
+                fontWeight: 800,
+                letterSpacing: '0.16em',
+              }}
+            >
+              <RouteIcon size={13} className="text-[#2e59ba] shrink-0" />
+              <span className="truncate">Distance</span>
+            </div>
+            <div
+              className={`text-[#3c3b3b] font-bold leading-tight tabular-nums text-lg sm:text-2xl ${
+                isMapLoading ? 'opacity-40' : ''
+              }`}
+            >
+              {isMapLoading ? '—' : miles}
+              {!isMapLoading && (
+                <span className="text-xs sm:text-sm font-normal text-[#646464] ml-0.5">mi</span>
+              )}
+            </div>
+          </div>
+
+          <div className="px-2.5 py-3 sm:px-4 sm:py-3.5 text-center">
+            <div
+              className="flex items-center justify-center gap-1 text-[#646464] uppercase mb-1"
+              style={{
+                fontFamily: '"Raleway", Helvetica, sans-serif',
+                fontSize: '0.62em',
+                fontWeight: 800,
+                letterSpacing: '0.16em',
+              }}
+            >
+              <Mountain size={13} className="text-[#2e59ba] shrink-0" />
+              <span className="truncate">Elevation</span>
+            </div>
+            <div
+              className={`text-[#3c3b3b] font-bold leading-tight tabular-nums text-lg sm:text-2xl ${
+                isMapLoading ? 'opacity-40' : ''
+              }`}
+            >
+              {isMapLoading ? '—' : elevFt}
+              {!isMapLoading && (
+                <span className="text-xs sm:text-sm font-normal text-[#646464] ml-0.5">ft</span>
+              )}
+            </div>
+          </div>
+
+          <div className="px-2.5 py-3 sm:px-4 sm:py-3.5 text-center">
+            <div
+              className="flex items-center justify-center gap-1 text-[#646464] uppercase mb-1"
+              style={{
+                fontFamily: '"Raleway", Helvetica, sans-serif',
+                fontSize: '0.62em',
+                fontWeight: 800,
+                letterSpacing: '0.16em',
+              }}
+            >
+              <Gauge size={13} className="text-[#2e59ba] shrink-0" />
+              <span className="truncate">Avg Speed</span>
+            </div>
+            <div
+              className={`text-[#3c3b3b] font-bold leading-tight tabular-nums text-lg sm:text-2xl ${
+                isMapLoading ? 'opacity-40' : ''
+              }`}
+            >
+              {isMapLoading ? '—' : avgMph}
+              {!isMapLoading && (
+                <span className="text-xs sm:text-sm font-normal text-[#646464] ml-0.5">mph</span>
+              )}
+            </div>
+          </div>
+        </div>
 
         <div>
           {ride.codename === 'florida-to-alaska' && (
