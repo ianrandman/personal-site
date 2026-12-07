@@ -298,9 +298,9 @@ export default function RideMap({
             </span>
           </div>
         )}
-
-        {children}
       </div>
+
+      {children}
 
       {loading && (
         <div

@@ -10,6 +10,7 @@ export interface MediaItem {
 
 export interface MediaGalleryHandle {
   openFullscreenAt: (index: number) => void;
+  goTo: (index: number) => void;
 }
 
 function HlsVideoPlayer({
@@ -90,12 +91,18 @@ const SNAP_TRANSITION = 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)';
 
 export default function MediaGallery({
   items,
+  variant = 'default',
+  initialIndex = 0,
+  onIndexChange,
   ref,
 }: {
   items: MediaItem[];
+  variant?: 'default' | 'map-card';
+  initialIndex?: number;
+  onIndexChange?: (index: number) => void;
   ref?: React.Ref<MediaGalleryHandle>;
 }) {
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [fullscreen, setFullscreen] = useState(false);
   const [showHud, setShowHud] = useState(true);
   const [playing, setPlaying] = useState(false);
@@ -148,15 +155,25 @@ export default function MediaGallery({
     setZoomPan({ x: 0, y: 0 });
   }, []);
 
+  const selectIndex = useCallback(
+    (nextIdx: number) => {
+      setCurrentIndex(nextIdx);
+      onIndexChange?.(nextIdx);
+    },
+    [onIndexChange],
+  );
+
   const prev = useCallback(() => {
     resetZoom();
-    setCurrentIndex((i) => (i > 0 ? i - 1 : items.length - 1));
-  }, [items.length, resetZoom]);
+    const nextIdx = currentIndex > 0 ? currentIndex - 1 : items.length - 1;
+    selectIndex(nextIdx);
+  }, [items.length, resetZoom, currentIndex, selectIndex]);
 
   const next = useCallback(() => {
     resetZoom();
-    setCurrentIndex((i) => (i < items.length - 1 ? i + 1 : 0));
-  }, [items.length, resetZoom]);
+    const nextIdx = currentIndex < items.length - 1 ? currentIndex + 1 : 0;
+    selectIndex(nextIdx);
+  }, [items.length, resetZoom, currentIndex, selectIndex]);
 
   const enterFullscreen = useCallback(() => {
     resetZoom();
@@ -173,15 +190,20 @@ export default function MediaGallery({
       openFullscreenAt: (index: number) => {
         if (index < 0 || index >= items.length) return;
         resetZoom();
-        setCurrentIndex(index);
+        selectIndex(index);
         setShowHud(true);
         setFullscreen(true);
         if (!window.history.state?.galleryFullscreen) {
           window.history.pushState({ ...window.history.state, galleryFullscreen: true }, '');
         }
       },
+      goTo: (index: number) => {
+        if (index < 0 || index >= items.length) return;
+        resetZoom();
+        selectIndex(index);
+      },
     }),
-    [items.length, resetZoom],
+    [items.length, resetZoom, selectIndex],
   );
 
   const exitFullscreen = useCallback(() => {
@@ -592,7 +614,7 @@ export default function MediaGallery({
     if (nextIdx !== currentIndex) {
       skipNextSyncTransitionRef.current = true;
       resetZoom();
-      setCurrentIndex(nextIdx);
+      selectIndex(nextIdx);
     }
   };
 
@@ -668,7 +690,9 @@ export default function MediaGallery({
                     className={
                       isFs
                         ? 'w-full h-full object-contain block'
-                        : 'w-full h-full object-contain block cursor-zoom-in'
+                        : variant === 'map-card' && !inlineExpanded
+                          ? 'w-full h-full object-cover block cursor-zoom-in'
+                          : 'w-full h-full object-contain block cursor-zoom-in'
                     }
                   />
                 )}
@@ -695,9 +719,9 @@ export default function MediaGallery({
       <div className="w-full select-none">
         <div
           ref={inlineStageRef}
-          className={`gallery-stage relative w-full aspect-[4/3] ${
-            !showInlineControls ? 'overflow-visible z-[9995]' : 'overflow-hidden'
-          }`}
+          className={`gallery-stage relative w-full ${
+            variant === 'map-card' ? 'h-40 sm:h-44 bg-[#141416]' : 'aspect-[4/3]'
+          } ${!showInlineControls ? 'overflow-visible z-[9995]' : 'overflow-hidden'}`}
           style={{ touchAction: 'pan-y' }}
           onTouchStart={(e) => handleTouchStart(e, inlineTrackRef.current, false)}
           onTouchMove={(e) => handleTouchMove(e, inlineTrackRef.current, false)}
@@ -717,7 +741,7 @@ export default function MediaGallery({
 
           {showInlineControls && (
             <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
-              {items.length > 1 && (
+              {items.length > 1 && variant !== 'map-card' && (
                 <button
                   type="button"
                   aria-label={playing ? 'Pause slideshow' : 'Play slideshow'}
@@ -761,7 +785,11 @@ export default function MediaGallery({
         </div>
 
         {items.length > 1 && (
-          <div className="image-gallery-thumbnails pt-2">
+          <div
+            className={`image-gallery-thumbnails ${
+              variant === 'map-card' ? 'px-1.5 py-1.5 bg-white' : 'pt-2'
+            }`}
+          >
             {items.map((item, idx) => {
               const active = idx === currentIndex;
               return (
@@ -771,7 +799,7 @@ export default function MediaGallery({
                     inlineThumbRefs.current[idx] = el;
                   }}
                   type="button"
-                  onClick={() => setCurrentIndex(idx)}
+                  onClick={() => selectIndex(idx)}
                   className="gallery-thumb-btn relative"
                   style={{
                     border: active ? '2px solid #2e59ba' : '2px solid transparent',
@@ -783,7 +811,12 @@ export default function MediaGallery({
                     src={item.thumbnail}
                     alt=""
                     loading="lazy"
-                    style={{ height: '64px', width: 'auto', display: 'block', borderRadius: '2px' }}
+                    style={{
+                      height: variant === 'map-card' ? '44px' : '64px',
+                      width: 'auto',
+                      display: 'block',
+                      borderRadius: '2px',
+                    }}
                   />
                   {item.embedUrl && (
                     <span className="absolute bottom-1 right-1 bg-black/70 text-white rounded-xs p-0.5 pointer-events-none">
@@ -913,7 +946,7 @@ export default function MediaGallery({
                             fsThumbRefs.current[idx] = el;
                           }}
                           type="button"
-                          onClick={() => setCurrentIndex(idx)}
+                          onClick={() => selectIndex(idx)}
                           className="gallery-thumb-btn relative"
                           style={{
                             border: active ? '2px solid #60a5fa' : '2px solid transparent',

@@ -11,7 +11,7 @@ import { Point } from 'ol/geom';
 import { fromLonLat } from 'ol/proj';
 import { Icon, Stroke, Style } from 'ol/style';
 import ReactMarkdown from 'react-markdown';
-import { ChevronLeft, ChevronRight, Loader2, Map as MapIcon, Maximize2, X } from 'lucide-react';
+import { Loader2, Map as MapIcon, X } from 'lucide-react';
 
 import MainLayout from '../layouts/MainLayout';
 import MediaGallery, {
@@ -67,9 +67,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
   const activitiesRef = useRef<StravaActivity[] | null>(null);
   const scrollStateRef = useRef<{ id: string; offset: number } | null>(null);
   const stravaIframeRef = useRef<HTMLIFrameElement | null>(null);
-  const galleryRef = useRef<MediaGalleryHandle | null>(null);
-  const mapStripThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const mapCardTouchX = useRef<number | null>(null);
+  const mapGalleryRef = useRef<MediaGalleryHandle | null>(null);
   const displayPhotosRef = useRef(true);
 
   const mapLayersRef = useRef<{
@@ -120,6 +118,14 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     };
   }, []);
 
+  const centerMapOnPin = useCallback((coords3857: [number, number]) => {
+    const view = mapLayersRef.current?.ctx.map.getView();
+    if (!view) return;
+    const res = view.getResolution() ?? 1;
+    const yOffsetMeters = window.innerWidth < 640 ? 115 * res : 0;
+    view.animate({ center: [coords3857[0], coords3857[1] - yOffsetMeters], duration: 300 });
+  }, []);
+
   const highlightPin = useCallback((pinIdx: number | null) => {
     setSelectedPinIdx(pinIdx);
     const refs = mapLayersRef.current;
@@ -130,14 +136,6 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       el.style.transform = active ? 'translate(-50%, -50%) scale(1.22)' : 'translate(-50%, -50%) scale(1)';
       el.style.zIndex = active ? '50' : '10';
     });
-    if (pinIdx !== null) {
-      const thumb = mapStripThumbRefs.current[pinIdx];
-      const strip = thumb?.parentElement;
-      if (thumb && strip) {
-        const left = thumb.offsetLeft - strip.clientWidth / 2 + thumb.clientWidth / 2;
-        strip.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
-      }
-    }
   }, []);
 
   const applyActivityToView = useCallback((activity: StravaActivity) => {
@@ -250,7 +248,8 @@ export default function BlogPage({ ride }: { ride: Ride }) {
         }
         e.stopPropagation();
         highlightPin(pinIndex);
-        ctx.map.getView().animate({ center: coords3857, duration: 300 });
+        mapGalleryRef.current?.goTo(pinIndex);
+        centerMapOnPin(coords3857);
       });
 
       const overlay = new Overlay({
@@ -266,7 +265,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     setMapPins(pins);
     ctx.map.getView().fit(extent, { padding: [48, 48, 48, 48], maxZoom: 16 });
     setIsMapLoading(false);
-  }, [highlightPin]);
+  }, [highlightPin, centerMapOnPin]);
 
   const loadActivityDetails = useCallback(
     (index: number, list: StravaActivity[]) => {
@@ -527,7 +526,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
                 </div>
               )}
               {mediaItems && (
-                <MediaGallery ref={galleryRef} key={currentActivity.id} items={mediaItems} />
+                <MediaGallery key={currentActivity.id} items={mediaItems} />
               )}
             </div>
 
@@ -574,145 +573,43 @@ export default function BlogPage({ ride }: { ride: Ride }) {
             >
               {selectedPinIdx !== null && mapPins[selectedPinIdx] && (
                 <div
-                  className="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:w-80 z-[1002] bg-white/95 backdrop-blur-md rounded-lg shadow-xl border border-black/15 overflow-hidden"
+                  className="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:w-80 z-[1002] bg-white/95 backdrop-blur-md rounded-lg shadow-xl border border-black/15"
                   onClick={(e) => e.stopPropagation()}
                   onTouchStart={(e) => e.stopPropagation()}
+                  onTouchMove={(e) => e.stopPropagation()}
                 >
-                  {/* Compact Header */}
                   <div className="flex items-center justify-between px-3 py-1.5 border-b border-black/10">
                     <span className="text-[11px] font-bold text-[#3c3b3b] uppercase tracking-wider">
                       Map Media {selectedPinIdx + 1} / {mapPins.length}
                     </span>
-                    <div className="flex items-center gap-1">
-                      {mapPins.length > 1 && (
-                        <>
-                          <button
-                            type="button"
-                            aria-label="Previous map photo"
-                            disabled={selectedPinIdx === 0}
-                            onClick={() => {
-                              const nextPin = selectedPinIdx - 1;
-                              highlightPin(nextPin);
-                              mapLayersRef.current?.ctx.map
-                                .getView()
-                                .animate({ center: mapPins[nextPin].coords3857, duration: 300 });
-                            }}
-                            className="p-1 rounded bg-transparent text-[#3c3b3b] disabled:opacity-30 border-0 cursor-pointer"
-                          >
-                            <ChevronLeft size={15} />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Next map photo"
-                            disabled={selectedPinIdx === mapPins.length - 1}
-                            onClick={() => {
-                              const nextPin = selectedPinIdx + 1;
-                              highlightPin(nextPin);
-                              mapLayersRef.current?.ctx.map
-                                .getView()
-                                .animate({ center: mapPins[nextPin].coords3857, duration: 300 });
-                            }}
-                            className="p-1 rounded bg-transparent text-[#3c3b3b] disabled:opacity-30 border-0 cursor-pointer"
-                          >
-                            <ChevronRight size={15} />
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        aria-label="Close map media preview"
-                        onClick={() => highlightPin(null)}
-                        className="p-1 rounded-full bg-transparent text-[#646464] hover:text-black border-0 cursor-pointer"
-                      >
-                        <X size={15} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Full-bleed swipeable preview (tap to open full-featured gallery viewer) */}
-                  <div
-                    className="relative w-full h-40 sm:h-44 bg-[#141416] cursor-pointer overflow-hidden"
-                    onClick={() =>
-                      galleryRef.current?.openFullscreenAt(mapPins[selectedPinIdx].mediaIndex)
-                    }
-                    onTouchStart={(e) => {
-                      mapCardTouchX.current = e.touches[0]?.clientX ?? null;
-                    }}
-                    onTouchEnd={(e) => {
-                      if (mapCardTouchX.current === null) return;
-                      const endX = e.changedTouches[0]?.clientX ?? mapCardTouchX.current;
-                      const dx = endX - mapCardTouchX.current;
-                      mapCardTouchX.current = null;
-                      if (Math.abs(dx) > 35) {
-                        e.stopPropagation();
-                        const nextPin =
-                          dx < 0
-                            ? Math.min(mapPins.length - 1, selectedPinIdx + 1)
-                            : Math.max(0, selectedPinIdx - 1);
-                        if (nextPin !== selectedPinIdx) {
-                          highlightPin(nextPin);
-                          mapLayersRef.current?.ctx.map
-                            .getView()
-                            .animate({ center: mapPins[nextPin].coords3857, duration: 300 });
-                        }
-                      }
-                    }}
-                  >
-                    <img
-                      src={mapPins[selectedPinIdx].media.large_image_url}
-                      alt=""
-                      className="w-full h-full object-cover block"
-                    />
-                    <span className="absolute top-2 right-2 p-1.5 rounded-full bg-black/55 text-white backdrop-blur-xs pointer-events-none">
-                      <Maximize2 size={14} />
-                    </span>
-                    {mapPins[selectedPinIdx].media.is_video && (
-                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/65 text-white text-[11px] font-medium pointer-events-none">
-                        ▶ Video
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Horizontal scrollable strip for media-dense map areas */}
-                  {mapPins.length > 1 && (
-                    <div
-                      className="flex gap-1.5 p-1.5 overflow-x-auto bg-white"
-                      style={{ touchAction: 'pan-x' }}
+                    <button
+                      type="button"
+                      aria-label="Close map media preview"
+                      onClick={() => highlightPin(null)}
+                      className="p-1 rounded-full bg-transparent text-[#646464] hover:text-black border-0 cursor-pointer"
                     >
-                      {mapPins.map((pin, idx) => {
-                        const active = idx === selectedPinIdx;
-                        return (
-                          <button
-                            key={`map-strip-${pin.mediaIndex}-${idx}`}
-                            ref={(el) => {
-                              mapStripThumbRefs.current[idx] = el;
-                            }}
-                            type="button"
-                            onClick={() => {
-                              highlightPin(idx);
-                              mapLayersRef.current?.ctx.map
-                                .getView()
-                                .animate({ center: pin.coords3857, duration: 300 });
-                            }}
-                            className="relative shrink-0 p-0 bg-transparent cursor-pointer rounded overflow-hidden"
-                            style={{
-                              width: 44,
-                              height: 44,
-                              border: active ? '2px solid #2e59ba' : '2px solid transparent',
-                              opacity: active ? 1 : 0.6,
-                            }}
-                          >
-                            <img
-                              src={pin.media.small_image_url}
-                              alt=""
-                              loading="lazy"
-                              className="w-full h-full object-cover block"
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                      <X size={15} />
+                    </button>
+                  </div>
+
+                  <MediaGallery
+                    ref={mapGalleryRef}
+                    variant="map-card"
+                    initialIndex={selectedPinIdx}
+                    items={mapPins.map((pin) => ({
+                      original: pin.media.large_image_url,
+                      thumbnail: pin.media.small_image_url,
+                      ...(pin.media.is_video && pin.media.video_url
+                        ? { embedUrl: pin.media.video_url }
+                        : {}),
+                    }))}
+                    onIndexChange={(nextPinIdx) => {
+                      const targetPin = mapPins[nextPinIdx];
+                      if (!targetPin) return;
+                      highlightPin(nextPinIdx);
+                      centerMapOnPin(targetPin.coords3857);
+                    }}
+                  />
                 </div>
               )}
             </RideMap>
