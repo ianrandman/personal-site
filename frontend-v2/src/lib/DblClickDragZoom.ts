@@ -6,9 +6,9 @@ import { easeOut } from 'ol/easing';
 export interface DblClickDragZoomOptions {
   /** Animation duration (ms) for a pure double-tap zoom-in. Default 250. */
   duration?: number;
-  /** Log-scale sensitivity per vertical pixel dragged. Default 0.008. */
+  /** Log-scale sensitivity per vertical pixel dragged. Default 0.004. */
   sensitivity?: number;
-  /** Exponential decay constant (per ms) for release inertia. Default 0.0045. */
+  /** Exponential decay constant (per ms) for release inertia. Default 0.005. */
   decay?: number;
 }
 
@@ -57,8 +57,8 @@ export default class DblClickDragZoom extends Interaction {
   constructor(options: DblClickDragZoomOptions = {}) {
     super();
     this.duration_ = options.duration ?? 250;
-    this.sensitivity_ = options.sensitivity ?? 0.008;
-    this.decay_ = options.decay ?? 0.0045;
+    this.sensitivity_ = options.sensitivity ?? 0.004;
+    this.decay_ = options.decay ?? 0.005;
   }
 
   /** True while the user is holding/dragging the 2nd tap or while awaiting a 2nd tap. */
