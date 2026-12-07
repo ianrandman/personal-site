@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import Overlay from 'ol/Overlay';
 import { extend } from 'ol/extent';
 import { Polyline } from 'ol/format';
 import VectorLayer from 'ol/layer/Vector';
@@ -10,10 +11,13 @@ import { Point } from 'ol/geom';
 import { fromLonLat } from 'ol/proj';
 import { Icon, Stroke, Style } from 'ol/style';
 import ReactMarkdown from 'react-markdown';
-import { Loader2, Map as MapIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Map as MapIcon, Maximize2, X } from 'lucide-react';
 
 import MainLayout from '../layouts/MainLayout';
-import MediaGallery, { type MediaItem } from '../components/MediaGallery';
+import MediaGallery, {
+  type MediaGalleryHandle,
+  type MediaItem,
+} from '../components/MediaGallery';
 import RideMap, { type RideMapContext } from '../components/RideMap';
 import NotFoundPage from './NotFoundPage';
 import type { Ride } from '../data/rides';
@@ -40,6 +44,12 @@ interface StravaActivity {
   media?: StravaMedia[];
 }
 
+interface MapMediaPin {
+  mediaIndex: number;
+  media: StravaMedia;
+  coords3857: [number, number];
+}
+
 export default function BlogPage({ ride }: { ride: Ride }) {
   const { id } = useParams<{ id?: string }>();
   const location = useLocation();
@@ -51,10 +61,13 @@ export default function BlogPage({ ride }: { ride: Ride }) {
   const [notFound, setNotFound] = useState(false);
   const [stravaHeight, setStravaHeight] = useState<number | null>(null);
   const [isMapLoading, setIsMapLoading] = useState(true);
+  const [mapPins, setMapPins] = useState<MapMediaPin[]>([]);
+  const [selectedPinIdx, setSelectedPinIdx] = useState<number | null>(null);
 
   const activitiesRef = useRef<StravaActivity[] | null>(null);
   const scrollStateRef = useRef<{ id: string; offset: number } | null>(null);
   const stravaIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const galleryRef = useRef<MediaGalleryHandle | null>(null);
   const displayPhotosRef = useRef(true);
 
   const mapLayersRef = useRef<{
@@ -62,7 +75,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     currentRouteVector: VectorLayer<VectorSource>;
     startLayer: VectorLayer<SourceVector>;
     endLayer: VectorLayer<SourceVector>;
-    photoLayers: VectorLayer<SourceVector>[];
+    photoOverlays: { overlay: Overlay; el: HTMLButtonElement }[];
   } | null>(null);
 
   const handleMapReady = useCallback((ctx: RideMapContext) => {
@@ -101,8 +114,20 @@ export default function BlogPage({ ride }: { ride: Ride }) {
       currentRouteVector,
       startLayer,
       endLayer,
-      photoLayers: [],
+      photoOverlays: [],
     };
+  }, []);
+
+  const highlightPin = useCallback((pinIdx: number | null) => {
+    setSelectedPinIdx(pinIdx);
+    const refs = mapLayersRef.current;
+    if (!refs) return;
+    refs.photoOverlays.forEach(({ el }, idx) => {
+      const active = idx === pinIdx;
+      el.style.borderColor = active ? '#2e59ba' : '#ffffff';
+      el.style.transform = active ? 'translate(-50%, -50%) scale(1.22)' : 'translate(-50%, -50%) scale(1)';
+      el.style.zIndex = active ? '50' : '10';
+    });
   }, []);
 
   const applyActivityToView = useCallback((activity: StravaActivity) => {
@@ -130,8 +155,9 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     if (!refs || !activity.polyline) return;
 
     const { ctx, currentRouteVector, startLayer, endLayer } = refs;
-    refs.photoLayers.forEach((pl) => ctx.map.removeLayer(pl));
-    refs.photoLayers = [];
+    refs.photoOverlays.forEach(({ overlay }) => ctx.map.removeOverlay(overlay));
+    refs.photoOverlays = [];
+    setSelectedPinIdx(null);
 
     const startCoords = [...(JSON.parse(activity.start_latlng) as [number, number])].reverse();
     const endCoords = [...(JSON.parse(activity.end_latlng) as [number, number])].reverse();
@@ -151,28 +177,80 @@ export default function BlogPage({ ride }: { ride: Ride }) {
     );
 
     const extent = [...riddenRoute.getExtent()];
-    sortedMedia.forEach((m) => {
+    const pins: MapMediaPin[] = [];
+
+    sortedMedia.forEach((m, mediaIndex) => {
       if (m.location === 'None' || m.location === '[0.0, 0.0]') return;
       const coords = [...(JSON.parse(m.location) as [number, number])].reverse();
-      const photoLayer = new VectorLayer({
-        source: new SourceVector({
-          features: [new Feature({ geometry: new Point(fromLonLat(coords)) })],
-        }),
-        style: new Style({ image: new Icon({ src: m.small_image_url, scale: 0.5 }) }),
-        zIndex: 2,
-        visible: displayPhotosRef.current,
+      const coords3857 = fromLonLat(coords) as [number, number];
+      const pinIndex = pins.length;
+      pins.push({ mediaIndex, media: m, coords3857 });
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.ariaLabel = `View ${m.is_video ? 'video' : 'photo'} ${pinIndex + 1} on map`;
+      btn.style.cssText = [
+        'width: 44px',
+        'height: 44px',
+        'padding: 0',
+        'border: 2.5px solid #ffffff',
+        'border-radius: 10px',
+        'overflow: hidden',
+        'background: #141416',
+        'box-shadow: 0 3px 10px rgba(0, 0, 0, 0.38)',
+        'cursor: pointer',
+        'position: relative',
+        'transform: translate(-50%, -50%) scale(1)',
+        'transition: transform 0.16s ease, border-color 0.16s ease',
+        `display: ${displayPhotosRef.current ? 'block' : 'none'}`,
+      ].join(';');
+
+      const img = document.createElement('img');
+      img.src = m.small_image_url;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.style.cssText = 'width: 100%; height: 100%; object-fit: cover; display: block;';
+      btn.appendChild(img);
+
+      if (m.is_video) {
+        const badge = document.createElement('span');
+        badge.textContent = '▶';
+        badge.style.cssText = [
+          'position: absolute',
+          'right: 2px',
+          'bottom: 2px',
+          'background: rgba(0, 0, 0, 0.72)',
+          'color: #fff',
+          'font-size: 9px',
+          'line-height: 1',
+          'padding: 2px 3px',
+          'border-radius: 3px',
+        ].join(';');
+        btn.appendChild(badge);
+      }
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        highlightPin(pinIndex);
+        ctx.map.getView().animate({ center: coords3857, duration: 300 });
       });
-      ctx.map.addLayer(photoLayer);
-      const photoExtent = photoLayer.getSource()?.getExtent();
-      if (photoExtent) extend(extent, photoExtent);
-      refs.photoLayers.push(photoLayer);
+
+      const overlay = new Overlay({
+        position: coords3857,
+        element: btn,
+        stopEvent: true,
+      });
+      ctx.map.addOverlay(overlay);
+      refs.photoOverlays.push({ overlay, el: btn });
+      extend(extent, [coords3857[0], coords3857[1], coords3857[0], coords3857[1]]);
     });
 
+    setMapPins(pins);
     ctx.map.getView().fit(extent);
     const z = ctx.map.getView().getZoom();
     if (z !== undefined) ctx.map.getView().setZoom(z - 0.5);
     setIsMapLoading(false);
-  }, []);
+  }, [highlightPin]);
 
   const loadActivityDetails = useCallback(
     (index: number, list: StravaActivity[]) => {
@@ -432,7 +510,9 @@ export default function BlogPage({ ride }: { ride: Ride }) {
                   <span className="text-sm font-medium">Loading media...</span>
                 </div>
               )}
-              {mediaItems && <MediaGallery key={currentActivity.id} items={mediaItems} />}
+              {mediaItems && (
+                <MediaGallery ref={galleryRef} key={currentActivity.id} items={mediaItems} />
+              )}
             </div>
 
             <div className="mt-4">
@@ -468,10 +548,96 @@ export default function BlogPage({ ride }: { ride: Ride }) {
               loadingLabel="Loading activity trace..."
               onTogglePhotos={(visible) => {
                 displayPhotosRef.current = visible;
-                mapLayersRef.current?.photoLayers.forEach((pl) => pl.setVisible(visible));
+                mapLayersRef.current?.photoOverlays.forEach(({ el }) => {
+                  el.style.display = visible ? 'block' : 'none';
+                });
+                if (!visible) highlightPin(null);
               }}
               onMapReady={handleMapReady}
-            />
+            >
+              {selectedPinIdx !== null && mapPins[selectedPinIdx] && (
+                <div
+                  className="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:w-80 z-[1002] bg-white/95 backdrop-blur-md rounded-lg shadow-xl border border-black/15 overflow-hidden"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center gap-3 p-2.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        galleryRef.current?.openFullscreenAt(mapPins[selectedPinIdx].mediaIndex)
+                      }
+                      className="relative w-20 h-20 shrink-0 rounded-md overflow-hidden bg-black/10 border-0 p-0 cursor-pointer group"
+                      title="Open full size"
+                    >
+                      <img
+                        src={mapPins[selectedPinIdx].media.small_image_url}
+                        alt=""
+                        className="w-full h-full object-cover block"
+                      />
+                      <span className="absolute bottom-1 right-1 bg-black/65 text-white rounded p-0.5">
+                        <Maximize2 size={12} />
+                      </span>
+                    </button>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-semibold text-[#3c3b3b] uppercase tracking-wider">
+                        Map Media {selectedPinIdx + 1} / {mapPins.length}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-2">
+                        <button
+                          type="button"
+                          aria-label="Previous map photo"
+                          disabled={selectedPinIdx === 0}
+                          onClick={() => {
+                            const nextPin = selectedPinIdx - 1;
+                            highlightPin(nextPin);
+                            mapLayersRef.current?.ctx.map
+                              .getView()
+                              .animate({ center: mapPins[nextPin].coords3857, duration: 300 });
+                          }}
+                          className="p-1.5 rounded border border-black/15 bg-white text-[#3c3b3b] disabled:opacity-35 cursor-pointer"
+                        >
+                          <ChevronLeft size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Next map photo"
+                          disabled={selectedPinIdx === mapPins.length - 1}
+                          onClick={() => {
+                            const nextPin = selectedPinIdx + 1;
+                            highlightPin(nextPin);
+                            mapLayersRef.current?.ctx.map
+                              .getView()
+                              .animate({ center: mapPins[nextPin].coords3857, duration: 300 });
+                          }}
+                          className="p-1.5 rounded border border-black/15 bg-white text-[#3c3b3b] disabled:opacity-35 cursor-pointer"
+                        >
+                          <ChevronRight size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            galleryRef.current?.openFullscreenAt(mapPins[selectedPinIdx].mediaIndex)
+                          }
+                          className="ml-auto px-2.5 py-1 rounded text-xs font-semibold bg-[#2e59ba] text-white border-0 cursor-pointer"
+                        >
+                          Full Size
+                        </button>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      aria-label="Close map media preview"
+                      onClick={() => highlightPin(null)}
+                      className="self-start p-1 rounded-full bg-transparent text-[#646464] hover:text-black border-0 cursor-pointer"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </RideMap>
             <hr />
             <iframe
               ref={stravaIframeRef}

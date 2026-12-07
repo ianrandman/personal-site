@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Pause, Play, Video, X } from 'lucide-react';
 
@@ -6,6 +6,10 @@ export interface MediaItem {
   original: string;
   thumbnail: string;
   embedUrl?: string;
+}
+
+export interface MediaGalleryHandle {
+  openFullscreenAt: (index: number) => void;
 }
 
 function HlsVideoPlayer({
@@ -84,7 +88,13 @@ function HlsVideoPlayer({
 
 const SNAP_TRANSITION = 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)';
 
-export default function MediaGallery({ items }: { items: MediaItem[] }) {
+export default function MediaGallery({
+  items,
+  ref,
+}: {
+  items: MediaItem[];
+  ref?: React.Ref<MediaGalleryHandle>;
+}) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [showHud, setShowHud] = useState(true);
@@ -156,6 +166,23 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
       window.history.pushState({ ...window.history.state, galleryFullscreen: true }, '');
     }
   }, [resetZoom]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      openFullscreenAt: (index: number) => {
+        if (index < 0 || index >= items.length) return;
+        resetZoom();
+        setCurrentIndex(index);
+        setShowHud(true);
+        setFullscreen(true);
+        if (!window.history.state?.galleryFullscreen) {
+          window.history.pushState({ ...window.history.state, galleryFullscreen: true }, '');
+        }
+      },
+    }),
+    [items.length, resetZoom],
+  );
 
   const exitFullscreen = useCallback(() => {
     resetZoom();

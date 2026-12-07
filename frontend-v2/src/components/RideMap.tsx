@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import Map from 'ol/Map';
 import View from 'ol/View';
@@ -33,6 +33,7 @@ interface RideMapProps {
   hoverLabel?: string | null;
   loading?: boolean;
   loadingLabel?: string;
+  children?: ReactNode;
 }
 
 export default function RideMap({
@@ -43,6 +44,7 @@ export default function RideMap({
   hoverLabel = null,
   loading = false,
   loadingLabel = 'Loading map...',
+  children,
 }: RideMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Map | null>(null);
@@ -191,6 +193,8 @@ export default function RideMap({
           <span className="text-sm font-medium tracking-wide">{loadingLabel}</span>
         </div>
       )}
+
+      {children}
     </div>
   );
 }
