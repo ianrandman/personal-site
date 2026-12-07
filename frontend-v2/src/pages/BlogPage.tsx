@@ -19,6 +19,7 @@ import MediaGallery, {
   type MediaItem,
 } from '../components/MediaGallery';
 import RideMap, { type RideMapContext } from '../components/RideMap';
+import RideStatsBar from '../components/RideStatsBar';
 import NotFoundPage from './NotFoundPage';
 import type { Ride } from '../data/rides';
 import { BACKEND_API_BASE_URL, fetchBackend } from '../lib/config';
@@ -36,6 +37,8 @@ interface StravaActivity {
   id: number;
   name: string;
   distance: number;
+  total_elevation_gain: number;
+  moving_time: number | string;
   start_date: number;
   description: string;
   start_latlng: string;
@@ -513,10 +516,14 @@ export default function BlogPage({ ride }: { ride: Ride }) {
 
         {currentActivity && activities && (
           <>
-            <h3 data-testid="heading">
-              {currentActivity.name} ({(currentActivity.distance / 1609.344).toFixed(1)} miles)
-            </h3>
+            <h3 data-testid="heading">{currentActivity.name}</h3>
             <h4>{new Date(currentActivity.start_date * 1000).toDateString()}</h4>
+
+            <RideStatsBar
+              distanceMeters={currentActivity.distance}
+              elevationGainMeters={currentActivity.total_elevation_gain}
+              movingTime={currentActivity.moving_time}
+            />
 
             <div className="dropdown mb-4">
               <select
