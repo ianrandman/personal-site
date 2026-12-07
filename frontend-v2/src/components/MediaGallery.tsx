@@ -695,7 +695,7 @@ export default function MediaGallery({
       <div className="w-full select-none">
         <div
           ref={inlineStageRef}
-          className={`relative w-full aspect-[4/3] ${
+          className={`gallery-stage relative w-full aspect-[4/3] ${
             !showInlineControls ? 'overflow-visible z-[9995]' : 'overflow-hidden'
           }`}
           style={{ touchAction: 'pan-y' }}
@@ -708,7 +708,7 @@ export default function MediaGallery({
 
           {items.length > 1 && showInlineControls && (
             <div
-              className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-xs font-medium text-white/95 bg-black/55 backdrop-blur-xs pointer-events-none"
+              className="gallery-counter-pill absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-xs font-medium text-white/95 backdrop-blur-xs pointer-events-none"
               style={{ letterSpacing: '0.04em' }}
             >
               {currentIndex + 1} / {items.length}
@@ -800,7 +800,7 @@ export default function MediaGallery({
       {fullscreen && (
         <div
           ref={lightboxRef}
-          className="fixed inset-0 z-[10050] bg-black w-screen h-dvh select-none overflow-hidden"
+          className="gallery-stage fixed inset-0 z-[10050] bg-black w-screen h-dvh select-none overflow-hidden"
           style={{ touchAction: 'none', overscrollBehavior: 'none' }}
           role="dialog"
           aria-modal="true"

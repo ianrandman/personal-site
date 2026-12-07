@@ -481,15 +481,25 @@ button.legacy-btn {
   height: 34px;
   border-radius: 9999px;
   border: 0;
-  background-color: rgba(0, 0, 0, 0.55);
-  color: #ffffff;
+  background-color: rgba(0, 0, 0, 0.38);
+  color: rgba(255, 255, 255, 0.9);
+  opacity: 0.55;
   cursor: pointer;
   backdrop-filter: blur(4px);
-  transition: background-color 0.15s ease, transform 0.15s ease;
+  transition: opacity 0.2s ease, background-color 0.15s ease, transform 0.15s ease;
 }
 
-.gallery-pill-btn:hover {
-  background-color: rgba(0, 0, 0, 0.85);
+.gallery-stage:hover .gallery-pill-btn,
+.gallery-stage:hover .gallery-nav-btn,
+.gallery-stage:hover .gallery-counter-pill {
+  opacity: 0.85;
+}
+
+.gallery-pill-btn:hover,
+.gallery-pill-btn:focus-visible,
+.gallery-pill-btn:active {
+  opacity: 1 !important;
+  background-color: rgba(0, 0, 0, 0.8);
   transform: scale(1.06);
 }
 
@@ -504,16 +514,26 @@ button.legacy-btn {
   height: 40px;
   border-radius: 9999px;
   border: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  color: #ffffff;
+  background-color: rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.9);
+  opacity: 0.5;
   cursor: pointer;
   backdrop-filter: blur(4px);
-  transition: background-color 0.15s ease, transform 0.15s ease;
+  transition: opacity 0.2s ease, background-color 0.15s ease, transform 0.15s ease;
 }
 
-.gallery-nav-btn:hover {
-  background-color: rgba(0, 0, 0, 0.82);
+.gallery-nav-btn:hover,
+.gallery-nav-btn:focus-visible,
+.gallery-nav-btn:active {
+  opacity: 1 !important;
+  background-color: rgba(0, 0, 0, 0.8);
   transform: translateY(-50%) scale(1.08);
+}
+
+.gallery-counter-pill {
+  background-color: rgba(0, 0, 0, 0.38);
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
 }
 
 .gallery-thumb-btn {
