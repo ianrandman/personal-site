@@ -135,7 +135,16 @@ export default function RideMap({
 
     const cleanup = onMapReady({ map, routeLayer, backgroundLayer });
 
+    const containerEl = containerRef.current;
+    const preventPagePinchZoom = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+      }
+    };
+    containerEl?.addEventListener('touchmove', preventPagePinchZoom, { passive: false });
+
     return () => {
+      containerEl?.removeEventListener('touchmove', preventPagePinchZoom);
       cleanup?.();
       map.setTarget(undefined);
     };
