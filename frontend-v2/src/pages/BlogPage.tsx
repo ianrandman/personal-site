@@ -598,7 +598,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
                 >
                   <div className="flex items-center justify-between px-3 py-1.5 border-b border-black/10">
                     <span className="text-[11px] font-bold text-[#3c3b3b] uppercase tracking-wider">
-                      Map Media {selectedPinIdx + 1} / {mapPins.length}
+                      Map Media
                     </span>
                     <button
                       type="button"
