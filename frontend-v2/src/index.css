@@ -155,8 +155,8 @@
 
 #sidebar > * {
   border-top: solid 1px rgba(160, 160, 160, 0.3);
-  margin: 3em 0 0 0;
-  padding: 3em 0 0 0;
+  margin: 2em 0 0 0;
+  padding: 2em 0 0 0;
 }
 
 #sidebar > :first-child {
@@ -167,24 +167,30 @@
 
 @media screen and (max-width: 1280px) {
   #sidebar {
-    border-top: solid 1px rgba(160, 160, 160, 0.3);
-    margin: 3em 0 0 0;
+    border-top: 0;
+    margin: 1.5em 0 0 0;
     min-width: 0;
-    padding: 3em 0 0 0;
+    padding: 0;
     width: 100%;
   }
 
+  #sidebar > * {
+    margin: 1.5em 0 0 0;
+    padding: 1.5em 0 0 0;
+  }
+
   #intro {
-    margin: 0 0 3em 0;
+    margin: 0;
     text-align: center;
   }
 
   #intro header h2 {
-    font-size: 2em;
+    font-size: 1.75em;
   }
 
   #intro header p {
     font-size: 0.7em;
+    margin-bottom: 0;
   }
 
   #footer {
@@ -229,11 +235,12 @@
 
 .blurb h2 {
   font-size: 0.8em;
-  margin: 0 0 1.5em 0;
+  margin: 0 0 0.85em 0;
 }
 
 .blurb p {
   font-size: 0.9em;
+  margin-bottom: 0;
 }
 
 #footer .icons {
@@ -270,6 +277,7 @@ ul.icons {
   font-size: 0.5em;
   font-weight: 400;
   letter-spacing: 0.25em;
+  margin-bottom: 0;
   text-transform: uppercase;
 }
 
@@ -425,9 +433,9 @@ ul.icons {
 
 @media screen and (max-width: 736px) {
   .post {
-    padding: 1.5em 1.5em 0.1em 1.5em;
+    padding: 1.5em;
     left: -1.5em;
-    margin: 0 0 2em 0;
+    margin: 0 0 1.5em 0;
     width: calc(100% + 3em);
   }
   .post > header {

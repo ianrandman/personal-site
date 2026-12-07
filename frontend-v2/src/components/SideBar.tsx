@@ -20,7 +20,7 @@ export default function SideBar() {
       <section className="blurb">
         <h2>About</h2>
         <p>
-          Hi, I&apos;m Ian. I am a recent graduate of Rochester Institute of Technology with degrees in
+          Hi, I&apos;m Ian. I am a graduate of Rochester Institute of Technology with degrees in
           Computer Science (M.S.) and Software Engineering (B.S.). I am interested in all things AI,
           computer vision, and autonomous vehicles.
         </p>
