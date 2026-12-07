@@ -95,6 +95,8 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   const [inlineZoomScale, setInlineZoomScale] = useState(1);
   const [inlineZoomPan, setInlineZoomPan] = useState({ x: 0, y: 0 });
   const [isInlinePinching, setIsInlinePinching] = useState(false);
+  const [isInlineSettling, setIsInlineSettling] = useState(false);
+  const inlineSettleTimerRef = useRef<number | null>(null);
 
   const inlineThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const fsThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -316,6 +318,11 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
       if (isFs) {
         setIsPinching(true);
       } else {
+        if (inlineSettleTimerRef.current) {
+          window.clearTimeout(inlineSettleTimerRef.current);
+          inlineSettleTimerRef.current = null;
+        }
+        setIsInlineSettling(false);
         setIsInlinePinching(true);
       }
       pinchRef.current = {
@@ -456,8 +463,15 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
             resetZoom();
           }
         } else {
-          // Instagram-style: spring smoothly back into the inline frame on release
+          // Instagram-style: keep overflow-visible while springing back to 1x so it never clips mid-animation
           setIsInlinePinching(false);
+          if (inlineZoomScale > 1.01) {
+            setIsInlineSettling(true);
+            inlineSettleTimerRef.current = window.setTimeout(() => {
+              setIsInlineSettling(false);
+              inlineSettleTimerRef.current = null;
+            }, 260);
+          }
           setInlineZoomScale(1);
           setInlineZoomPan({ x: 0, y: 0 });
         }
@@ -569,7 +583,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
   };
 
   const renderSlideTrack = (isFs: boolean, trackRef: React.RefObject<HTMLDivElement | null>) => {
-    const inlineExpanded = !isFs && (isInlinePinching || inlineZoomScale > 1);
+    const inlineExpanded = !isFs && (isInlinePinching || isInlineSettling || inlineZoomScale > 1);
     return (
       <div
         ref={trackRef}
@@ -640,16 +654,22 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
     );
   };
 
+  const showInlineControls = !isInlinePinching && !isInlineSettling && inlineZoomScale <= 1;
+
   return (
     <>
-      {isInlinePinching && inlineZoomScale > 1.02 && (
-        <div className="fixed inset-0 z-[9990] bg-black/45 pointer-events-none" />
+      {(isInlinePinching || isInlineSettling) && (
+        <div
+          className={`fixed inset-0 z-[9990] pointer-events-none transition-opacity duration-200 ${
+            inlineZoomScale > 1.02 ? 'bg-black/45 opacity-100' : 'bg-black/45 opacity-0'
+          }`}
+        />
       )}
       <div className="w-full select-none">
         <div
           ref={inlineStageRef}
           className={`relative w-full aspect-[4/3] ${
-            isInlinePinching || inlineZoomScale > 1 ? 'overflow-visible z-[9995]' : 'overflow-hidden'
+            !showInlineControls ? 'overflow-visible z-[9995]' : 'overflow-hidden'
           }`}
           style={{ touchAction: 'pan-y' }}
           onTouchStart={(e) => handleTouchStart(e, inlineTrackRef.current, false)}
@@ -659,7 +679,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
         >
           {renderSlideTrack(false, inlineTrackRef)}
 
-          {items.length > 1 && !isInlinePinching && inlineZoomScale <= 1 && (
+          {items.length > 1 && showInlineControls && (
             <div
               className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-xs font-medium text-white/95 bg-black/55 backdrop-blur-xs pointer-events-none"
               style={{ letterSpacing: '0.04em' }}
@@ -668,7 +688,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
             </div>
           )}
 
-          {!isInlinePinching && inlineZoomScale <= 1 && (
+          {showInlineControls && (
             <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
               {items.length > 1 && (
                 <button
@@ -691,7 +711,7 @@ export default function MediaGallery({ items }: { items: MediaItem[] }) {
             </div>
           )}
 
-          {items.length > 1 && !isInlinePinching && inlineZoomScale <= 1 && (
+          {items.length > 1 && showInlineControls && (
             <>
               <button
                 type="button"
