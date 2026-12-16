@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import Analytics from './components/Analytics';
 import MainLayout from './layouts/MainLayout';
 import { rides } from './data/rides';
 import { BASE_URL } from './lib/config';
@@ -31,6 +32,7 @@ export default function App() {
 
   return (
     <BrowserRouter basename={basename}>
+      <Analytics />
       <Suspense fallback={<MainLayout />}>
         <Routes>
           <Route path="/" element={<HomePage />} />

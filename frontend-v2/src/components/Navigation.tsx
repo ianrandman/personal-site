@@ -38,28 +38,30 @@ export default function Navigation() {
       </nav>
 
       <div className="main" style={{ display: 'flex', alignItems: 'center', gap: '0.5em' }}>
-        <a
-          href={legacyUrl}
-          title="Switch to legacy CRA frontend (v1)"
-          style={{
-            fontFamily: '"Raleway", Helvetica, sans-serif',
-            fontSize: '0.65em',
-            fontWeight: 800,
-            letterSpacing: '0.12em',
-            textTransform: 'uppercase',
-            padding: '0.3em 0.6em',
-            border: '1px solid rgba(160,160,160,0.45)',
-            borderRadius: '4px',
-            lineHeight: 1.4,
-            marginRight: '0.5em',
-            backgroundColor: '#eef3ff',
-            color: '#2e59ba',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <span className="hidden sm:inline">v2 → Switch to v1</span>
-          <span className="sm:hidden">v1</span>
-        </a>
+        {import.meta.env.DEV && (
+          <a
+            href={legacyUrl}
+            title="Switch to legacy CRA frontend (v1)"
+            style={{
+              fontFamily: '"Raleway", Helvetica, sans-serif',
+              fontSize: '0.65em',
+              fontWeight: 800,
+              letterSpacing: '0.12em',
+              textTransform: 'uppercase',
+              padding: '0.3em 0.6em',
+              border: '1px solid rgba(160,160,160,0.45)',
+              borderRadius: '4px',
+              lineHeight: 1.4,
+              marginRight: '0.5em',
+              backgroundColor: '#eef3ff',
+              color: '#2e59ba',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span className="hidden sm:inline">v2 → Switch to v1</span>
+            <span className="sm:hidden">v1</span>
+          </a>
+        )}
 
         <button
           type="button"

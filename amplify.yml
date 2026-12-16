@@ -1,0 +1,18 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - cd frontend-v2
+        - npm ci
+        - npm run sitemap
+    build:
+      commands:
+        - npm run build
+  artifacts:
+    baseDirectory: frontend-v2/dist
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - frontend-v2/node_modules/**/*

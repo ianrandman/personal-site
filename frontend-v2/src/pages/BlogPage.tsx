@@ -22,7 +22,7 @@ import RideMap, { type RideMapContext } from '../components/RideMap';
 import RideStatsBar from '../components/RideStatsBar';
 import NotFoundPage from './NotFoundPage';
 import type { Ride } from '../data/rides';
-import { BACKEND_API_BASE_URL, fetchBackend } from '../lib/config';
+import { assetUrl, BACKEND_API_BASE_URL, fetchBackend } from '../lib/config';
 
 interface StravaMedia {
   order_num: number;
@@ -467,7 +467,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
           style={{ borderBottom: 0 }}
           href={
             hasPrev && activities
-              ? `/v2/rides/${ride.codename}/blog/${activities[activityNum - 1].id}`
+              ? assetUrl(`/rides/${ride.codename}/blog/${activities[activityNum - 1].id}`)
               : undefined
           }
           onClick={hasPrev ? (e) => handleStep(e, activityNum - 1) : undefined}
@@ -486,7 +486,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
           style={{ borderBottom: 0 }}
           href={
             hasNext && activities
-              ? `/v2/rides/${ride.codename}/blog/${activities[activityNum + 1].id}`
+              ? assetUrl(`/rides/${ride.codename}/blog/${activities[activityNum + 1].id}`)
               : undefined
           }
           onClick={hasNext ? (e) => handleStep(e, activityNum + 1) : undefined}

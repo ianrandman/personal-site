@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview --port 5173",
+    "sitemap": "node ./scripts/generate-sitemap.mjs",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
