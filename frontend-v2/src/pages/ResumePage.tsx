@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { trackEvent } from '../components/Analytics';
+import { trackEvent } from '../lib/analytics';
 import MainLayout from '../layouts/MainLayout';
 import { assetUrl } from '../lib/config';
 

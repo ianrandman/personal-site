@@ -27,7 +27,7 @@ flowchart LR
 | **Custom Domain** | `www.ianrandman.com` | Active on `production`; `ianrandman.com` → `301` redirect to `www` |
 | **Default Prod URL** | `https://personal-site-eyluim.amplify.app` | Auto-deploys from GitHub `main` |
 | **Default Preview URL** | `https://preview-bogb--personal-site-eyluim.amplify.app` | Tracks `*, !main` |
-| **DNS (Cloudflare Free)** | `ianrandman.com` (zone `bfb9c9cdd9386f3886e0228e82e0067f`) | $0/mo, `active`, 10 DNS-only records (site, apex redirect, ACM/Amplify validation, Google verification, SPF/DKIM/DMARC anti-spoofing); NS: `adel.ns.cloudflare.com` & `venkat.ns.cloudflare.com` |
+| **DNS (Cloudflare Free)** | `ianrandman.com` (zone `bfb9c9cdd9386f3886e0228e82e0067f`) | $0/mo, `active`, 12 DNS-only records (site, apex redirect, `api` CloudFront CNAME, ACM/Amplify validation, Google verification, SPF/DKIM/DMARC anti-spoofing); NS: `adel.ns.cloudflare.com` & `venkat.ns.cloudflare.com` |
 | **Domain Registrar** | Route 53 Domains `ianrandman.com` | Registration only (`ACTIVE`, auto-renew on; legacy $0.50/mo hosted zone `Z10001923VSJU3QALG7KO` deleted) |
 | **Backend Stack** | CloudFormation `personal-site-backend` | Defined in [server/template.yaml](../server/template.yaml) |
 | **Budgets Stack** | CloudFormation `personal-site-budgets` | Defined in [infra/budgets.yaml](../infra/budgets.yaml); `$1/mo` zero-spend (`ACTUAL > $0.01`, `ACTUAL > $1`, `FORECASTED > $1`) + `$20/yr` total (`ACTUAL > $17`, `ACTUAL > $20`, `FORECASTED > $20`) monitoring-only alerts ($0/mo) |
@@ -79,7 +79,7 @@ DynamoDB bills RCUs based on **full stored item size before `ProjectionExpressio
 ## Operations Runbook
 
 ### Deploy Frontend Changes
-Push to `main` — Amplify Gen 3 builds and deploys automatically (running `npm run sitemap && npm run build` against the Lambda backend).
+Push to `main` — Amplify Gen 3 builds and deploys automatically (running `npm run sitemap && npm run build` against `https://api.ianrandman.com`; `VITE_BACKEND_API_BASE_URL` is set to `https://api.ianrandman.com` in both `preview` and `production`).
 
 ```powershell
 # Check Amplify env vars
@@ -133,3 +133,23 @@ uv run --no-project --python 3.11 --with fastapi --with mangum --with requests -
 7. **Security fixes vs legacy Flask backend:** Removed `eval()` RCE on `/location?do_refresh=`, fixed `bool("False") == True` on `/strava`, and switched admin password checks to `hmac.compare_digest`.
 8. **Warm-up ping uses direct invoke:** EventBridge Scheduler invokes Lambda directly with `{"source": "aws.scheduler"}` (~2 ms short-circuit before FastAPI) — no dedicated public ping endpoint needed (`GET /health` exists for manual HTTP checks).
 9. **API caching & compression:** `GZipMiddleware(minimum_size=500)` compresses `/strava` list responses (~337 KB → ~119 KB). `Cache-Control` headers set `s-maxage=86400` on `/strava`, `s-maxage=3600` on `/rides`, `s-maxage=60` on `/location?do_refresh=False`, and `no-store` on `/health`, `/location?do_refresh=True`, and `POST /admin`. CloudFront (`api.ianrandman.com`) caches `GET`/`HEAD` responses per query string using `AllViewerExceptHostHeader` (`b689b0a8-53d0-40ab-baf2-68738e2966ac`), overrides CORS cleanly via `ApiResponseHeadersPolicy`, and auto-invalidates `/*` on `/admin` writes via `server/util/cloudfront_invalidator.py`.
+
+## Google Analytics (GA4)
+
+- **Measurement ID:** `G-NJFR5D08XE` (via `VITE_GA_TRACKING_ID`).
+- **Implementation:** [frontend-v2/src/lib/analytics.ts](../frontend-v2/src/lib/analytics.ts) & [frontend-v2/src/components/Analytics.tsx](../frontend-v2/src/components/Analytics.tsx).
+- **Production-only gating:** Restricted to `window.location.hostname === 'www.ianrandman.com'` in production builds so Amplify preview URLs and local dev never pollute analytics.
+- **Excluded routes:** `/admin`, `/routeMap`, `/blog`, `/blog/*`, exact `/rides/<codename>`, and exact `/rides/<codename>/blog` (redirect-only routes) are skipped so redirects never double-count views.
+- **Per-trip aggregation & per-day tracking:**
+  - `/rides/<codename>/blog/<activity_id>` sends `content_group: <codename>`, `trip_codename`, `trip_section: 'blog'`, and `activity_id` (and waits up to 2.5 s via `MutationObserver` for `document.title` to include the day's name before firing `page_view`).
+  - `/rides/<codename>/route-map` sends `content_group: <codename>`, `trip_codename`, and `trip_section: 'route-map'`.
+  - All other pages send `content_group: 'site'`.
+  - In GA4 **Reports → Engagement → Pages and screens**, switch the primary dimension to **Content group** to see total views aggregated per trip; use **Page path** or **Page title and screen class** for per-day views.
+- **Custom events:** `resume_download` fires from [ResumePage.tsx](../frontend-v2/src/pages/ResumePage.tsx) when visitors download `ian_randman_resume.pdf`.
+- **Required GA4 Admin setting:** Enhanced Measurement → Page views → **"Page changes based on browser history events"** is turned **OFF** so GA4 doesn't double-count SPA route transitions alongside `Analytics.tsx`.
+
+## GitHub Actions Workflows
+
+- **[.github/workflows/node.js.yml](../.github/workflows/node.js.yml):** CI for `frontend-v2/` on Node 22 (`npm ci`, `lint`, `type-check`, `build`).
+- **[.github/workflows/rebuild-sitemap.yml](../.github/workflows/rebuild-sitemap.yml):** `workflow_dispatch` workflow triggered by `/admin` ride additions/deletions; assumes `personal-site-github-actions-role` via GitHub OIDC and runs `aws amplifygen3 deploy -e production --yes`.
+- **[.github/workflows/codeql-analysis.yml](../.github/workflows/codeql-analysis.yml):** CodeQL security scanning.
