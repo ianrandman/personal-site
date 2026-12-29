@@ -1,0 +1,9 @@
+{
+  "name": "personal-site",
+  "deploy": {
+    "install": "cd frontend-v2 && npm ci",
+    "build": "cd frontend-v2 && npm run sitemap && npm run build",
+    "output_directory": "frontend-v2/dist"
+  },
+  "spa_fallback": "/index.html"
+}

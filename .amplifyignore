@@ -1,0 +1,7 @@
+# Exclude unrelated directories and untracked local artifacts from Amplify Gen 3 uploads
+/server/
+/src/
+/docs/
+/sitemap_generation/
+/public/images/ride_images/full_quality/
+/public/images/tmp.jpg
