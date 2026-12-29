@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { trackEvent } from '../components/Analytics';
 import MainLayout from '../layouts/MainLayout';
 import { assetUrl } from '../lib/config';
 
@@ -92,6 +93,7 @@ export default function ResumePage() {
         className="button"
         style={{ marginLeft: 0 }}
         download="ian_randman_resume.pdf"
+        onClick={() => trackEvent('resume_download', { file_name: 'ian_randman_resume.pdf' })}
       >
         Download
       </a>
