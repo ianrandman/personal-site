@@ -6,7 +6,7 @@
 
 ```mermaid
 flowchart LR
-  User["Browser (www.ianrandman.com)"] --> Amplify["Amplify Gen 3 Basic ($0/mo)\nCloudFront CDN + Route 53\nReact SPA + KMLs + Resume PDF"]
+  User["Browser (www.ianrandman.com)"] --> Amplify["Amplify Gen 3 Basic ($0/mo)\nCloudFront CDN + Cloudflare Free DNS\nReact SPA + KMLs + Resume PDF"]
   Apex["ianrandman.com"] -->|301 redirect| User
   User -->|HTTPS JSON API| FnUrl["Lambda Function URL\n(AuthType: NONE, CORS)"]
   FnUrl --> Lambda["AWS Lambda: personal-site-backend\nFastAPI + Mangum\npython3.14 / arm64 / 512 MB / 300s"]
@@ -26,8 +26,8 @@ flowchart LR
 | **Custom Domain** | `www.ianrandman.com` | Active on `production`; `ianrandman.com` → `301` redirect to `www` |
 | **Default Prod URL** | `https://personal-site-eyluim.amplify.app` | Auto-deploys from GitHub `main` |
 | **Default Preview URL** | `https://preview-bogb--personal-site-eyluim.amplify.app` | Tracks `*, !main` |
-| **DNS (Cloudflare Free)** | `ianrandman.com` (zone `bfb9c9cdd9386f3886e0228e82e0067f`) | 7 records (`DNS only` / grey cloud), nameservers switched to `adel.ns.cloudflare.com` & `venkat.ns.cloudflare.com` |
-| **Route 53 Hosted Zone** | `/hostedzone/Z10001923VSJU3QALG7KO` | Legacy $0.50/mo zone; pending confirmation to delete once Cloudflare is `active` |
+| **DNS (Cloudflare Free)** | `ianrandman.com` (zone `bfb9c9cdd9386f3886e0228e82e0067f`) | $0/mo, `active`, 10 DNS-only records (site, apex redirect, ACM/Amplify validation, Google verification, SPF/DKIM/DMARC anti-spoofing); NS: `adel.ns.cloudflare.com` & `venkat.ns.cloudflare.com` |
+| **Domain Registrar** | Route 53 Domains `ianrandman.com` | Registration only (`ACTIVE`, auto-renew on; legacy $0.50/mo hosted zone `Z10001923VSJU3QALG7KO` deleted) |
 | **Backend Stack** | CloudFormation `personal-site-backend` | Defined in [server/template.yaml](../server/template.yaml) |
 | **Backend Lambda** | `personal-site-backend` | `python3.14`, `arm64`, `512 MB`, `300s` timeout, ~3.98 MB zip |
 | **Backend Function URL** | `https://seklmtsivdbuy4m7ne5vl463qa0tqavh.lambda-url.us-east-1.on.aws/` | CORS scoped to site & local dev origins |
