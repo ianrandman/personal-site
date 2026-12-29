@@ -26,7 +26,8 @@ flowchart LR
 | **Custom Domain** | `www.ianrandman.com` | Active on `production`; `ianrandman.com` → `301` redirect to `www` |
 | **Default Prod URL** | `https://personal-site-eyluim.amplify.app` | Auto-deploys from GitHub `main` |
 | **Default Preview URL** | `https://preview-bogb--personal-site-eyluim.amplify.app` | Tracks `*, !main` |
-| **Route 53 Hosted Zone** | `/hostedzone/Z10001923VSJU3QALG7KO` | `ianrandman.com.` (public; DNS records managed by Amplify Gen 3) |
+| **DNS (Cloudflare Free)** | `ianrandman.com` (zone `bfb9c9cdd9386f3886e0228e82e0067f`) | 7 records (`DNS only` / grey cloud), nameservers switched to `adel.ns.cloudflare.com` & `venkat.ns.cloudflare.com` |
+| **Route 53 Hosted Zone** | `/hostedzone/Z10001923VSJU3QALG7KO` | Legacy $0.50/mo zone; pending confirmation to delete once Cloudflare is `active` |
 | **Backend Stack** | CloudFormation `personal-site-backend` | Defined in [server/template.yaml](../server/template.yaml) |
 | **Backend Lambda** | `personal-site-backend` | `python3.14`, `arm64`, `512 MB`, `300s` timeout, ~3.98 MB zip |
 | **Backend Function URL** | `https://seklmtsivdbuy4m7ne5vl463qa0tqavh.lambda-url.us-east-1.on.aws/` | CORS scoped to site & local dev origins |
@@ -67,7 +68,7 @@ DynamoDB bills RCUs based on **full stored item size before `ProjectionExpressio
 - **Frontend Hosting:** [amplify.jsonc](../amplify.jsonc) (`cd frontend-v2 && npm ci`, `cd frontend-v2 && npm run sitemap && npm run build`, output `frontend-v2/dist`, top-level `"spa_fallback": "/index.html"`).
 - **Upload Exclusions:** [.amplifyignore](../.amplifyignore) (paths anchored with leading `/` so `/src/` does not exclude `frontend-v2/src/`).
 - **Static Assets on CDN:** All 13 route KMLs live in `public/kmls/` and resume PDF lives in `public/ian_randman_resume.pdf` (served via `assetUrl(...)` from Amplify CloudFront CDN instead of Lambda).
-- **Backend Code:** `server/app.py` (FastAPI), `server/lambda_handler.py` (Mangum + warm-up short-circuit), `server/store.py` (`SqliteStore` / `DynamoStore`), `server/strava_client.py` (direct Strava v3 REST), `server/location_service.py` (pure-HTTP Google Location Share + ZOLEO parser), `server/github_dispatch.py`.
+- **Backend Code:** `server/app.py` (FastAPI app factory), `server/lambda_handler.py` (Mangum + warm-up short-circuit), `server/api/` (`rides.py`, `strava.py`, `maps.py`, `admin.py` APIRouters), and `server/util/` (`common.py`, `rides_config.py`, `store.py`, `strava_client.py`, `location_service.py`, `selenium_utils.py`, `github_dispatch.py`).
 - **IaC & Deploy:** [server/template.yaml](../server/template.yaml) & [server/deploy.ps1](../server/deploy.ps1).
 - **Sitemap Auto-Rebuild:** [.github/workflows/rebuild-sitemap.yml](../.github/workflows/rebuild-sitemap.yml) (`workflow_dispatch`, assumes `personal-site-github-actions-role` via GitHub OIDC, runs `aws amplifygen3 deploy -e production --yes`).
 
@@ -123,7 +124,7 @@ uv run --no-project --python 3.11 --with fastapi --with mangum --with requests -
 2. **Anchored `.amplifyignore` entries:** Unanchored `src/` matched `frontend-v2/src/` and broke builds. Always prefix root-level excludes with `/`.
 3. **Sequential sitemap fetches:** `frontend-v2/scripts/generate-sitemap.mjs` fetches rides sequentially (with 429/5xx retry) rather than `Promise.all` (13 parallel requests triggered burst HTTP 429 on cold Lambda scaling).
 4. **Single-place CORS:** `server/app.py` enables FastAPI `CORSMiddleware` only when `AWS_LAMBDA_FUNCTION_NAME` is unset. In Lambda, Function URL owns CORS headers exclusively so browsers never see duplicate `Access-Control-Allow-Origin` headers.
-5. **Pure-HTTP Google Location Share resolution:** `maps.app.goo.gl/...` redirects directly to a URL containing `!1s<user_id>!2s<token>`, which constructs `maps/rpc/locationsharing/read` over plain HTTP in <1s without Playwright, Selenium, or Chrome. Browser fallback remains in `location_service.py` for local dev only.
+5. **Pure-HTTP Google Location Share resolution:** `maps.app.goo.gl/...` redirects directly to a URL containing `!1s<user_id>!2s<token>`, which constructs `maps/rpc/locationsharing/read` over plain HTTP in <1s without Playwright, Selenium, or Chrome. Browser fallback remains in `server/util/location_service.py` for local dev only.
 6. **Bulk Strava imports:** `POST /admin` (`fetch_new_strava_activities`) writes all new rides using DynamoDB throttling backoff (`Timeout: 300s`), then dispatches `rebuild-sitemap.yml` **once** after the full batch completes (and skips if `added == 0`).
 7. **Security fixes vs legacy Flask backend:** Removed `eval()` RCE on `/location?do_refresh=`, fixed `bool("False") == True` on `/strava`, and switched admin password checks to `hmac.compare_digest`.
 8. **Warm-up ping uses direct invoke:** EventBridge Scheduler invokes Lambda directly with `{"source": "aws.scheduler"}` (~2 ms short-circuit before FastAPI) — no dedicated public ping endpoint needed (`GET /health` exists for manual HTTP checks).

@@ -10,7 +10,7 @@ from urllib.parse import quote, unquote
 import requests
 
 if TYPE_CHECKING:
-    from store import DataStore
+    from util.store import DataStore
 
 _GOOGLE_SHARE_TOKEN_RE = re.compile(r"!1s([0-9]+)!2s([^!&/?]+)")
 

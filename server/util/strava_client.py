@@ -4,11 +4,12 @@ import os
 import time
 from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import urlencode
 
 import requests
 
-from rides_config import RIDES
-from store import DataStore, load_sensitive_info_file
+from util.rides_config import RIDES
+from util.store import DataStore, load_sensitive_info_file
 
 STRAVA_API_BASE = "https://www.strava.com/api/v3"
 STRAVA_TOKEN_URL = "https://www.strava.com/oauth/token"
@@ -203,3 +204,37 @@ def update_strava_activity(store: DataStore, raw_activity_id: str | int) -> dict
     record = fetch_activity_record(access_token, activity_id, ride_codename)
     store.put_activity(record)
     return record
+
+
+def get_authorization_url(
+    redirect_uri: str = "http://localhost/exchange_token",
+    scope: tuple[str, ...] = ("read_all", "profile:read_all", "activity:read_all"),
+) -> str:
+    """Build the one-time Strava OAuth authorization URL."""
+    client_id, _ = _get_strava_client_creds()
+    params = urlencode(
+        {
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": ",".join(scope),
+        }
+    )
+    return f"https://www.strava.com/oauth/authorize?{params}"
+
+
+def exchange_code_for_token(code: str) -> dict[str, Any]:
+    """Exchange a one-time Strava OAuth authorization code for tokens."""
+    client_id, client_secret = _get_strava_client_creds()
+    resp = requests.post(
+        STRAVA_TOKEN_URL,
+        data={
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "code": code,
+            "grant_type": "authorization_code",
+        },
+        timeout=15,
+    )
+    resp.raise_for_status()
+    return resp.json()

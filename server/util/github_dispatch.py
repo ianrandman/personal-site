@@ -4,7 +4,7 @@ import os
 
 import requests
 
-from store import load_sensitive_info_file
+from util.store import load_sensitive_info_file
 
 DEFAULT_GITHUB_REPO = "ianrandman/personal-site"
 

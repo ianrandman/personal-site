@@ -1,114 +1,128 @@
-from flask import request
-from flask_restful import Resource
+from __future__ import annotations
+
+import hmac
+import os
 import traceback
+from typing import Any
 
-from util.db_utils import update_location_url, \
-    fetch_new_strava_activities, update_strava_activity, delete_strava_activity, delete_recent_strava_activity, \
-    update_location_zoleo_db
-from util.strava_utils import load_sensitive_info
-from util.update_instagram import update_instagram_highlight
-from util.update_location import update_location_selenium
+from fastapi import APIRouter, Request
+
+from util.common import is_running_in_lambda
+from util.github_dispatch import dispatch_workflow
+from util.location_service import (
+    normalize_google_share_url,
+    resolve_google_share_link_http,
+    resolve_google_share_link_with_browser,
+    update_location_from_response,
+    update_location_zoleo,
+)
+from util.store import DataStore, load_sensitive_info_file
+from util.strava_client import (
+    fetch_new_strava_activities,
+    normalize_activity_id,
+    update_strava_activity,
+)
+
+router = APIRouter()
 
 
-class AdminResource(Resource):
+def _get_admin_password() -> str:
+    pw = os.environ.get("ADMIN_PASSWORD")
+    if pw is not None and pw != "":
+        return pw
+    return str(load_sensitive_info_file().get("password", ""))
 
-    def post(self):
-        content = request.get_json()
-        request_type = content.get('request_type')
-        ride_codename = content.get('ride_codename')
-        password = content.get('password')
-        google_location_share_link = content.get('google_location_share_link')
-        update_location_zoleo = content.get('update_location_zoleo')
-        strava_activity_id = content.get('strava_activity_id')
 
-        sensitive_info = load_sensitive_info()
-        if password != sensitive_info['password']:
-            return {
-                'success': False,
-                'reason': 'wrong password'
-            }
+@router.post("/admin")
+async def post_admin(request: Request) -> dict[str, Any]:
+    active_store: DataStore = request.app.state.store
+    content = await request.json()
+    if not isinstance(content, dict):
+        return {"success": False, "reason": "invalid json payload"}
 
-        try:
-            if request_type == 'update_google_location_share_link':
-                if google_location_share_link is None or google_location_share_link == '':
-                    return {
-                        'success': False,
-                        'reason': 'no google share link supplied'
-                    }
+    request_type = content.get("request_type")
+    ride_codename = content.get("ride_codename")
+    password = str(content.get("password") or "")
+    google_location_share_link = content.get("google_location_share_link") or ""
+    update_location_zoleo_msg = content.get("update_location_zoleo") or ""
+    strava_activity_id = content.get("strava_activity_id") or ""
 
-                if not google_location_share_link.startswith('https'):
-                    google_location_share_link = google_location_share_link[google_location_share_link.index('http'):]
+    expected_password = _get_admin_password()
+    if not expected_password or not hmac.compare_digest(password, expected_password):
+        return {"success": False, "reason": "wrong password"}
 
-                update_location_url(google_location_share_link, ride_codename)
-                success, reason = update_location_selenium(ride_codename)
-                if not success:
-                    return {
-                        'success': False,
-                        'reason': reason
-                    }
-            elif request_type == 'update_location_zoleo':
-                if update_location_zoleo is None or update_location_zoleo == '':
-                    return {
-                        'success': False,
-                        'reason': 'no zoleo message supplied'
-                    }
+    try:
+        if request_type == "update_google_location_share_link":
+            if not ride_codename:
+                return {"success": False, "reason": "no ride codename supplied"}
+            share_url = normalize_google_share_url(str(google_location_share_link))
 
-                if 'location is ' not in update_location_zoleo:
-                    return {
-                        'success': False,
-                        'reason': 'no location found'
-                    }
-                if 'sms2zoleo.com' not in update_location_zoleo:
-                    return {
-                        'success': False,
-                        'reason': 'no sms2zoleo.com link found'
-                    }
+            try:
+                inner_url, body = resolve_google_share_link_http(share_url)
+            except Exception:
+                if is_running_in_lambda():
+                    raise
+                inner_url, body = resolve_google_share_link_with_browser(share_url)
 
-                coordinate_string = update_location_zoleo[
-                                    update_location_zoleo.index('location is ') + 12:
-                                    update_location_zoleo.index(' Map')]
-                lat_lon = [float(num) for num in coordinate_string.split(', ')]
-                url = update_location_zoleo[update_location_zoleo.index('http'):]
+            active_store.upsert_location_url(ride_codename, share_url, inner_link=inner_url)
+            update_location_from_response(active_store, body, share_url, str(ride_codename))
+            return {"success": True}
 
-                update_location_zoleo_db(lat_lon, url)
-            elif request_type == 'fetch_new_strava_activities':
-                fetch_new_strava_activities(ride_codename=ride_codename)
-            elif request_type == 'update_strava_activity':
-                if strava_activity_id is None or strava_activity_id == '':
-                    return {
-                        'success': False,
-                        'reason': 'no strava activity id supplied'
-                    }
+        if request_type == "update_location_zoleo":
+            target_ride = str(ride_codename) if ride_codename else "florida-to-alaska"
+            update_location_zoleo(active_store, str(update_location_zoleo_msg), target_ride)
+            return {"success": True}
 
-                update_strava_activity(strava_activity_id)
-            elif request_type == 'delete_strava_activity':
-                if strava_activity_id is None or strava_activity_id == '':
-                    return {
-                        'success': False,
-                        'reason': 'no strava activity id supplied'
-                    }
+        if request_type == "fetch_new_strava_activities":
+            if not ride_codename:
+                return {"success": False, "reason": "no ride codename supplied"}
+            added = fetch_new_strava_activities(active_store, str(ride_codename))
+            result: dict[str, Any] = {"success": True, "added": added}
+            if is_running_in_lambda() and added > 0:
+                ok, detail = dispatch_workflow("rebuild-sitemap.yml")
+                result["sitemap_rebuild_triggered"] = ok
+                if not ok:
+                    result["sitemap_rebuild_detail"] = detail
+            elif is_running_in_lambda():
+                result["sitemap_rebuild_triggered"] = False
+            return result
 
-                delete_strava_activity(strava_activity_id)
+        if request_type == "update_strava_activity":
+            if not strava_activity_id:
+                return {"success": False, "reason": "no strava activity id supplied"}
+            update_strava_activity(active_store, strava_activity_id)
+            return {"success": True}
 
-            elif request_type == 'delete_recent_strava_activity':
-                delete_recent_strava_activity(ride_codename=ride_codename)
+        if request_type == "delete_strava_activity":
+            if not strava_activity_id:
+                return {"success": False, "reason": "no strava activity id supplied"}
+            aid = normalize_activity_id(strava_activity_id)
+            deleted = active_store.delete_activity(aid)
+            if not deleted:
+                return {"success": False, "reason": f"activity {aid} not found"}
+            result = {"success": True}
+            if is_running_in_lambda():
+                ok, detail = dispatch_workflow("rebuild-sitemap.yml")
+                result["sitemap_rebuild_triggered"] = ok
+                if not ok:
+                    result["sitemap_rebuild_detail"] = detail
+            return result
 
-            elif request_type == 'refresh_instagram_highlight':
-                url = 'https://instastories.watch/api/profile/highlight_items?highlightId=highlight%3A17880159521677171'
-                success, reason = update_instagram_highlight(url)
-                if not success:
-                    return {
-                        'success': False,
-                        'reason': reason
-                    }
-        except Exception as e:
-            traceback.print_exc() 
-            return {
-                'success': False,
-                'reason': str(e), 
-                'traceback': traceback.format_exc() 
-            }
+        if request_type == "delete_recent_strava_activity":
+            deleted_item = active_store.delete_recent_activity(
+                str(ride_codename) if ride_codename else None
+            )
+            if deleted_item is None:
+                return {"success": False, "reason": "no activity found to delete"}
+            result = {"success": True, "deleted_id": deleted_item["id"]}
+            if is_running_in_lambda():
+                ok, detail = dispatch_workflow("rebuild-sitemap.yml")
+                result["sitemap_rebuild_triggered"] = ok
+                if not ok:
+                    result["sitemap_rebuild_detail"] = detail
+            return result
 
-        return {
-            'success': True
-        }
+        return {"success": False, "reason": f"unknown request_type: {request_type}"}
+    except Exception as e:
+        traceback.print_exc()
+        return {"success": False, "reason": str(e)}

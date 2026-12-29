@@ -8,9 +8,9 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Protocol
 
-from rides_config import RIDES
+from util.rides_config import RIDES
 
-SERVER_DIR = Path(__file__).resolve().parent
+SERVER_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DB_PATH = SERVER_DIR / "database.db"
 SENSITIVE_INFO_PATH = SERVER_DIR / "sensitive_info.yml"
 

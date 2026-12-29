@@ -1,45 +1,48 @@
-from flask import request
-from flask_restful import Resource
+from __future__ import annotations
 
-from util.db_utils import get_activities, get_activity
+import traceback
+from typing import Any
+
+from fastapi import APIRouter, Query, Request
+
+from util.common import parse_bool
+from util.store import DataStore
+
+router = APIRouter()
 
 
-class StravaResource(Resource):
+@router.get("/strava")
+def get_strava(
+    request: Request,
+    ride_codename: str | None = Query(default=None),
+    get_all: str | None = Query(default=None),
+    get_polyline: str | None = Query(default=None),
+    get_summary_polyline: str | None = Query(default=None),
+    get_media: str | None = Query(default=None),
+    id: str | None = Query(default=None),
+) -> Any:
+    active_store: DataStore = request.app.state.store
+    want_all = parse_bool(get_all)
+    want_polyline = parse_bool(get_polyline)
+    want_summary = parse_bool(get_summary_polyline)
+    want_media = parse_bool(get_media)
 
-    def get(self):
-        args = request.args
-        ride_codename = args.get('ride_codename', default=None)
-        get_all = args.get('get_all', default=False)
-        get_polyline = bool(args.get('get_polyline', default=False))
-        get_summary_polyline = bool(args.get('get_summary_polyline', default=False))
-        get_media = bool(args.get('get_media', default=False))
-        id = args.get('id')
-        # request_type = args.get('request_type')
-        # activity_num = args.get('activity_num')
-
-        try:
-            if get_all:
-                activities = get_activities(ride_codename)
-                return [activity.json(get_polyline, get_summary_polyline, get_media) for activity in activities]
-            elif id is not None:
-                activity = get_activity(id)
-                return activity.json(get_polyline, get_summary_polyline, get_media)
-            # for activity in activities:
-            #     temp_media_list = activity.media
-            #     media_list = list()
-            #     for media_obj in temp_media_list:
-            #         if media_obj.default_photo:
-            #             media_list.append(media_obj)
-            #             temp_media_list.remove(media_obj)
-            #             break
-            #     for media_obj in temp_media_list:
-            #         if media_obj.is_video:
-            #             media_list.append(media_obj)
-            #     for media_obj in temp_media_list:
-            #         if not media_obj.is_video:
-            #             media_list.append(media_obj)
-            #     activity.media = media_list
-        except Exception:
-            if id is None:
-                return list()
-            return None
+    try:
+        if want_all:
+            return active_store.get_activities(
+                ride_codename,
+                polyline=want_polyline,
+                summary_polyline=want_summary,
+                media=want_media,
+            )
+        if id is not None:
+            return active_store.get_activity(
+                int(id),
+                polyline=want_polyline,
+                summary_polyline=want_summary,
+                media=want_media,
+            )
+        return None
+    except Exception:
+        traceback.print_exc()
+        return [] if id is None else None

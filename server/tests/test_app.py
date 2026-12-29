@@ -14,8 +14,8 @@ if str(SERVER_DIR) not in sys.path:
 
 import app as app_module
 import lambda_handler
-from location_service import parse_google_location_response, parse_zoleo_message
-from store import SqliteStore
+from util.location_service import parse_google_location_response, parse_zoleo_message
+from util.store import SqliteStore
 
 
 def _make_function_url_event(method: str, path: str, query_string: str = "", headers: dict | None = None):
@@ -177,7 +177,7 @@ def test_parsers():
 
 def test_resolve_google_share_link_http_mocked(monkeypatch: pytest.MonkeyPatch):
     from unittest.mock import MagicMock
-    import location_service
+    import util.location_service as location_service
 
     redirect_resp = MagicMock()
     redirect_resp.url = (
@@ -205,7 +205,7 @@ def test_resolve_google_share_link_http_mocked(monkeypatch: pytest.MonkeyPatch):
 
 def test_dynamo_store_read_cache_and_invalidation():
     from unittest.mock import MagicMock
-    from store import DynamoStore
+    from util.store import DynamoStore
 
     store = DynamoStore.__new__(DynamoStore)
     store.table_name = "mock-table"

@@ -34,17 +34,17 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "==> Copying backend Python modules..."
-$Modules = @(
-  "app.py",
-  "github_dispatch.py",
-  "lambda_handler.py",
-  "location_service.py",
-  "rides_config.py",
-  "store.py",
-  "strava_client.py"
-)
-foreach ($mod in $Modules) {
+$TopModules = @("app.py", "lambda_handler.py")
+foreach ($mod in $TopModules) {
   Copy-Item -Path (Join-Path $ServerDir $mod) -Destination (Join-Path $PkgDir $mod) -Force
+}
+foreach ($pkg in @("api", "util")) {
+  $srcDir = Join-Path $ServerDir $pkg
+  $dstDir = Join-Path $PkgDir $pkg
+  New-Item -ItemType Directory -Path $dstDir -Force | Out-Null
+  Get-ChildItem -Path $srcDir -Filter "*.py" -File | ForEach-Object {
+    Copy-Item -Path $_.FullName -Destination (Join-Path $dstDir $_.Name) -Force
+  }
 }
 
 Write-Host "==> Building POSIX-compatible zip archive..."

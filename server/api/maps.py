@@ -1,30 +1,43 @@
-from flask import request
-from flask_restful import Resource
+from __future__ import annotations
 
+import time
 import traceback
+from typing import Any
 
-from init_db import limiter
-from util.db_utils import get_current_location
-from util.update_location import update_location_using_inner
+from fastapi import APIRouter, Query, Request
+
+from util.common import parse_bool
+from util.location_service import refresh_location_using_inner
+from util.store import DataStore
+
+REFRESH_COOLDOWN_SECONDS = 15.0
+_last_location_refresh: dict[str, float] = {}
+
+router = APIRouter()
 
 
-class LocationResource(Resource):
-    decorators = [limiter.limit('4/minute; 1 per 15 seconds', methods=["GET"], override_defaults=True,
-                                exempt_when=lambda: not eval(request.args.get('do_refresh')))]
+@router.get("/location")
+def get_location(
+    request: Request,
+    ride_codename: str | None = Query(default=None),
+    do_refresh: str | None = Query(default=None),
+) -> dict[str, Any] | None:
+    if not ride_codename:
+        return None
+    active_store: DataStore = request.app.state.store
+    should_refresh = parse_bool(do_refresh)
 
-    def get(self):
-        args = request.args
-        do_refresh = eval(args.get('do_refresh'))
-        ride_codename = args.get('ride_codename')
-
-        try:
-            if do_refresh:
-                update_location_using_inner(ride_codename)
-
-            current_location_obj = get_current_location(ride_codename)
-            lat_lon_time = current_location_obj.json
-        except Exception:
-            print(traceback.print_exc())
-            lat_lon_time = None
-
-        return lat_lon_time
+    try:
+        if should_refresh:
+            now = time.monotonic()
+            last = _last_location_refresh.get(ride_codename, 0.0)
+            if now - last >= REFRESH_COOLDOWN_SECONDS:
+                _last_location_refresh[ride_codename] = now
+                try:
+                    refresh_location_using_inner(active_store, ride_codename)
+                except Exception:
+                    traceback.print_exc()
+        return active_store.get_location(ride_codename)
+    except Exception:
+        traceback.print_exc()
+        return None

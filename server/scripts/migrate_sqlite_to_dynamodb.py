@@ -13,7 +13,7 @@ if str(SERVER_DIR) not in sys.path:
 import boto3  # type: ignore
 from botocore.config import Config  # type: ignore
 from botocore.exceptions import ClientError  # type: ignore
-from store import DynamoStore, SqliteStore, _to_ddb, load_sensitive_info_file
+from util.store import DynamoStore, SqliteStore, _to_ddb, load_sensitive_info_file
 
 
 def _put_with_retry(table, item: dict) -> None:

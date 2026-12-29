@@ -1,9 +1,0 @@
-flask-restful==0.3.9
-flask==2.1.2
-selenium-wire==4.6.2
-pyyaml
-Flask-SQLAlchemy
-requests
-stravalib
-Flask-Limiter
-fake-headers
