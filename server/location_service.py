@@ -3,12 +3,16 @@ from __future__ import annotations
 import datetime
 import json
 import re
-from typing import Any
+import time
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, unquote
 
 import requests
 
-from store import DataStore
+if TYPE_CHECKING:
+    from store import DataStore
+
+_GOOGLE_SHARE_TOKEN_RE = re.compile(r"!1s([0-9]+)!2s([^!&/?]+)")
 
 
 def parse_google_location_response(raw_bytes: bytes) -> tuple[float, float, int]:
@@ -108,7 +112,7 @@ def normalize_google_share_url(raw_url: str) -> str:
 
 
 def _extract_rpc_url_and_fetch(redirect_url: str, page_text: str = "") -> tuple[str, bytes]:
-    match = re.search(r"!1s([0-9]+)!2s([^!&/?]+)", redirect_url)
+    match = _GOOGLE_SHARE_TOKEN_RE.search(redirect_url)
     if not match and page_text:
         match = re.search(r"!1s([0-9]+)!2s([^!&\"'\\/?]+)", page_text)
     if not match:
@@ -153,7 +157,10 @@ def resolve_google_share_link_with_browser(share_url: str) -> tuple[str, bytes]:
         final_url = ""
 
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            try:
+                browser = p.chromium.launch(headless=True)
+            except Exception:
+                browser = p.chromium.launch(channel="chrome", headless=True)
             try:
                 page = browser.new_page()
 
@@ -171,31 +178,56 @@ def resolve_google_share_link_with_browser(share_url: str) -> tuple[str, bytes]:
                 page.on("response", on_response)
                 page.goto(share_url, wait_until="domcontentloaded", timeout=20000)
 
-                deadline = datetime.datetime.now().timestamp() + 15.0
-                while captured_body is None and datetime.datetime.now().timestamp() < deadline:
+                deadline = time.monotonic() + 12.0
+                redirect_matched_at: float | None = None
+                while captured_body is None and time.monotonic() < deadline:
+                    if redirect_matched_at is None and _GOOGLE_SHARE_TOKEN_RE.search(page.url):
+                        redirect_matched_at = time.monotonic()
+                    if redirect_matched_at is not None and (time.monotonic() - redirect_matched_at) >= 3.0:
+                        break
                     page.wait_for_timeout(250)
                 final_url = page.url
             finally:
                 browser.close()
 
         if captured_url and captured_body is not None:
-            return captured_url, captured_body
+            try:
+                parse_google_location_response(captured_body)
+                return captured_url, captured_body
+            except Exception:
+                pass
         return _extract_rpc_url_and_fetch(final_url)
     except ImportError:
-        from selenium.webdriver.support.wait import WebDriverWait  # type: ignore
         from seleniumwire.utils import decode  # type: ignore
         from util.selenium_utils import get_driver  # type: ignore
 
         driver = get_driver()
         try:
             driver.get(share_url)
-            wait = WebDriverWait(driver, 15)
-            wait.until(lambda d: len(d.current_url.split("/")) > 4 and len(d.current_url.split("/")[4]) > 1)
-            rpc_reqs = [r for r in driver.requests if "maps/rpc/locationsharing" in r.url and r.response]
-            if rpc_reqs:
-                req = rpc_reqs[-1]
-                body = decode(req.response.body, req.response.headers.get("Content-Encoding", "identity"))
-                return req.url, body
+            deadline = time.monotonic() + 15.0
+            redirect_matched_at: float | None = None
+            captured_req = None
+            while time.monotonic() < deadline:
+                rpc_reqs = [r for r in driver.requests if "maps/rpc/locationsharing" in r.url and r.response]
+                if rpc_reqs:
+                    captured_req = rpc_reqs[-1]
+                    break
+                if redirect_matched_at is None and _GOOGLE_SHARE_TOKEN_RE.search(driver.current_url):
+                    redirect_matched_at = time.monotonic()
+                if redirect_matched_at is not None and (time.monotonic() - redirect_matched_at) >= 3.0:
+                    break
+                time.sleep(0.25)
+
+            if captured_req is not None:
+                body = decode(
+                    captured_req.response.body,
+                    captured_req.response.headers.get("Content-Encoding", "identity"),
+                )
+                try:
+                    parse_google_location_response(body)
+                    return captured_req.url, body
+                except Exception:
+                    pass
             return _extract_rpc_url_and_fetch(driver.current_url)
         finally:
             driver.quit()
