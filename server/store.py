@@ -469,6 +469,7 @@ class DynamoStore:
         self,
         table_name: str | None = None,
         region_name: str | None = None,
+        cache_ttl_seconds: float | None = None,
     ) -> None:
         import boto3  # type: ignore
         from botocore.config import Config  # type: ignore
@@ -477,16 +478,40 @@ class DynamoStore:
         cfg = Config(retries={"max_attempts": 10, "mode": "adaptive"})
         self._ddb = boto3.resource("dynamodb", region_name=region_name, config=cfg)
         self._table = self._ddb.Table(self.table_name)
+        env_ttl = os.environ.get("DDB_CACHE_TTL_SECONDS")
+        self._cache_ttl = (
+            float(cache_ttl_seconds)
+            if cache_ttl_seconds is not None
+            else (float(env_ttl) if env_ttl is not None else 300.0)
+        )
+        self._cache: dict[tuple[Any, ...], tuple[float, Any]] = {}
 
-    def _put_item_with_retry(self, item: dict[str, Any]) -> None:
+    def _cache_get(self, key: tuple[Any, ...]) -> tuple[bool, Any]:
+        if self._cache_ttl <= 0:
+            return False, None
+        entry = self._cache.get(key)
+        if entry is None:
+            return False, None
+        ts, value = entry
+        if time.monotonic() - ts > self._cache_ttl:
+            self._cache.pop(key, None)
+            return False, None
+        return True, value
+
+    def _cache_set(self, key: tuple[Any, ...], value: Any) -> None:
+        if self._cache_ttl > 0:
+            self._cache[key] = (time.monotonic(), value)
+
+    def _invalidate_activity_cache(self) -> None:
+        self._cache.clear()
+
+    def _retry_ddb(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
         from botocore.exceptions import ClientError  # type: ignore
 
-        ddb_item = _to_ddb(item)
         delay = 0.4
         for _ in range(10):
             try:
-                self._table.put_item(Item=ddb_item)
-                return
+                return fn(*args, **kwargs)
             except ClientError as exc:
                 code = exc.response.get("Error", {}).get("Code", "")
                 if code in ("ProvisionedThroughputExceededException", "ThrottlingException"):
@@ -494,7 +519,16 @@ class DynamoStore:
                     delay = min(delay * 1.5, 6.0)
                     continue
                 raise
-        raise RuntimeError("Exceeded DynamoDB write retries")
+        raise RuntimeError("Exceeded DynamoDB retries")
+
+    def _put_item_with_retry(self, item: dict[str, Any]) -> None:
+        self._retry_ddb(self._table.put_item, Item=_to_ddb(item))
+
+    def _query_with_retry(self, **kwargs: Any) -> dict[str, Any]:
+        return self._retry_ddb(self._table.query, **kwargs)
+
+    def _get_item_with_retry(self, **kwargs: Any) -> dict[str, Any]:
+        return self._retry_ddb(self._table.get_item, **kwargs)
 
     def _query_ride_activities(
         self,
@@ -535,7 +569,7 @@ class DynamoStore:
         }
         items: list[dict[str, Any]] = []
         while True:
-            resp = self._table.query(**kwargs)
+            resp = self._query_with_retry(**kwargs)
             items.extend(_from_ddb(resp.get("Items", [])))
             last_key = resp.get("LastEvaluatedKey")
             if not last_key:
@@ -558,13 +592,20 @@ class DynamoStore:
         summary_polyline: bool = False,
         media: bool = False,
     ) -> list[dict[str, Any]]:
+        cache_key = ("activities", ride_codename, bool(polyline), bool(summary_polyline), bool(media))
+        hit, cached = self._cache_get(cache_key)
+        if hit:
+            return cached
+
         if ride_codename is not None:
-            return self._query_ride_activities(
+            result = self._query_ride_activities(
                 ride_codename,
                 polyline=polyline,
                 summary_polyline=summary_polyline,
                 media=media,
             )
+            self._cache_set(cache_key, result)
+            return result
         all_items: list[dict[str, Any]] = []
         for slug in RIDES:
             all_items.extend(
@@ -576,12 +617,13 @@ class DynamoStore:
                 )
             )
         all_items.sort(key=lambda a: int(a["start_date"]))
+        self._cache_set(cache_key, all_items)
         return all_items
 
     def _find_activity_item_by_id(self, activity_id: int) -> dict[str, Any] | None:
         from boto3.dynamodb.conditions import Key  # type: ignore
 
-        resp = self._table.query(
+        resp = self._query_with_retry(
             IndexName="GSI1",
             KeyConditionExpression=Key("GSI1PK").eq(f"ACT#{int(activity_id)}")
             & Key("GSI1SK").eq("META"),
@@ -599,15 +641,22 @@ class DynamoStore:
         summary_polyline: bool = False,
         media: bool = False,
     ) -> dict[str, Any] | None:
+        cache_key = ("activity", int(activity_id), bool(polyline), bool(summary_polyline), bool(media))
+        hit, cached = self._cache_get(cache_key)
+        if hit:
+            return cached
+
         item = self._find_activity_item_by_id(activity_id)
         if item is None:
             return None
-        return _format_activity(
+        result = _format_activity(
             item,
             polyline=polyline,
             summary_polyline=summary_polyline,
             media=media,
         )
+        self._cache_set(cache_key, result)
+        return result
 
     def put_activity(self, activity: dict[str, Any]) -> None:
         ride_codename = activity["ride_codename"]
@@ -653,12 +702,14 @@ class DynamoStore:
         if existing and (existing["PK"] != item["PK"] or existing["SK"] != item["SK"]):
             self._table.delete_item(Key={"PK": existing["PK"], "SK": existing["SK"]})
         self._put_item_with_retry(item)
+        self._invalidate_activity_cache()
 
     def delete_activity(self, activity_id: int) -> bool:
         existing = self._find_activity_item_by_id(activity_id)
         if existing is None:
             return False
         self._table.delete_item(Key={"PK": existing["PK"], "SK": existing["SK"]})
+        self._invalidate_activity_cache()
         return True
 
     def delete_recent_activity(
@@ -669,7 +720,7 @@ class DynamoStore:
         candidates: list[dict[str, Any]] = []
         slugs = [ride_codename] if ride_codename is not None else list(RIDES.keys())
         for slug in slugs:
-            resp = self._table.query(
+            resp = self._query_with_retry(
                 KeyConditionExpression=Key("PK").eq(f"RIDE#{slug}")
                 & Key("SK").begins_with("ACT#"),
                 ScanIndexForward=False,
@@ -682,10 +733,11 @@ class DynamoStore:
             return None
         latest = max(candidates, key=lambda item: int(item["start_date"]))
         self._table.delete_item(Key={"PK": latest["PK"], "SK": latest["SK"]})
+        self._invalidate_activity_cache()
         return _format_activity(latest)
 
     def get_location(self, ride_codename: str) -> dict[str, Any] | None:
-        resp = self._table.get_item(
+        resp = self._get_item_with_retry(
             Key={"PK": f"RIDE#{ride_codename}", "SK": "LOCATION"}
         )
         item = resp.get("Item")

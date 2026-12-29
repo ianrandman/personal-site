@@ -107,19 +107,10 @@ def normalize_google_share_url(raw_url: str) -> str:
     return cleaned
 
 
-def resolve_google_share_link_http(share_url: str) -> tuple[str, bytes]:
-    """Resolve a Google Location Share URL to its internal RPC URL and payload over plain HTTP.
-
-    Google Maps redirects `maps.app.goo.gl/...` to a URL containing `!1s<user_id>!2s<token>`,
-    which directly constructs the `maps/rpc/locationsharing/read` endpoint without a browser.
-    """
-    headers = {"User-Agent": "Mozilla/5.0"}
-    resp = requests.get(share_url, allow_redirects=True, timeout=15, headers=headers)
-    resp.raise_for_status()
-
-    match = re.search(r"!1s([0-9]+)!2s([^!&/?]+)", resp.url)
-    if not match:
-        match = re.search(r"!1s([0-9]+)!2s([^!&\"'\\/?]+)", resp.text)
+def _extract_rpc_url_and_fetch(redirect_url: str, page_text: str = "") -> tuple[str, bytes]:
+    match = re.search(r"!1s([0-9]+)!2s([^!&/?]+)", redirect_url)
+    if not match and page_text:
+        match = re.search(r"!1s([0-9]+)!2s([^!&\"'\\/?]+)", page_text)
     if not match:
         raise ValueError("Could not extract Google location share token from redirect response")
 
@@ -129,24 +120,37 @@ def resolve_google_share_link_http(share_url: str) -> tuple[str, bytes]:
         "https://www.google.com/maps/rpc/locationsharing/read"
         f"?authuser=0&hl=en&gl=us&pb=!1e1!2m2!1s0!7e81!3m2!1s{user_id}!2s{quote(token, safe='')}"
     )
-    rpc_resp = requests.get(inner_url, timeout=15, headers=headers)
+    rpc_resp = requests.get(inner_url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
     rpc_resp.raise_for_status()
-    # Validate the payload parses cleanly before persisting
     parse_google_location_response(rpc_resp.content)
     return inner_url, rpc_resp.content
+
+
+def resolve_google_share_link_http(share_url: str) -> tuple[str, bytes]:
+    """Resolve a Google Location Share URL to its internal RPC URL and payload over plain HTTP.
+
+    Google Maps redirects `maps.app.goo.gl/...` to a URL containing `!1s<user_id>!2s<token>`,
+    which directly constructs the `maps/rpc/locationsharing/read` endpoint without a browser.
+    """
+    headers = {"User-Agent": "Mozilla/5.0"}
+    resp = requests.get(share_url, allow_redirects=True, timeout=15, headers=headers)
+    resp.raise_for_status()
+    return _extract_rpc_url_and_fetch(resp.url, resp.text)
 
 
 def resolve_google_share_link_with_browser(share_url: str) -> tuple[str, bytes]:
     """Resolve Google Location Share link to its internal RPC URL and payload.
 
-    Uses Playwright Chromium (preferred for local dev & GitHub Actions).
-    Falls back to legacy selenium-wire if Playwright is not installed locally.
+    Uses Playwright Chromium (preferred local fallback) and falls back to legacy
+    selenium-wire if Playwright is not installed. Also extracts `!1s...!2s...` from
+    the redirected URL if Google Maps does not trigger an immediate RPC XHR.
     """
     try:
         from playwright.sync_api import sync_playwright  # type: ignore
 
         captured_url: str | None = None
         captured_body: bytes | None = None
+        final_url = ""
 
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
@@ -170,14 +174,13 @@ def resolve_google_share_link_with_browser(share_url: str) -> tuple[str, bytes]:
                 deadline = datetime.datetime.now().timestamp() + 15.0
                 while captured_body is None and datetime.datetime.now().timestamp() < deadline:
                     page.wait_for_timeout(250)
+                final_url = page.url
             finally:
                 browser.close()
 
-        if not captured_url or captured_body is None:
-            raise RuntimeError(
-                "Timed out waiting for maps/rpc/locationsharing response from Google Maps"
-            )
-        return captured_url, captured_body
+        if captured_url and captured_body is not None:
+            return captured_url, captured_body
+        return _extract_rpc_url_and_fetch(final_url)
     except ImportError:
         from selenium.webdriver.support.wait import WebDriverWait  # type: ignore
         from seleniumwire.utils import decode  # type: ignore
@@ -188,8 +191,11 @@ def resolve_google_share_link_with_browser(share_url: str) -> tuple[str, bytes]:
             driver.get(share_url)
             wait = WebDriverWait(driver, 15)
             wait.until(lambda d: len(d.current_url.split("/")) > 4 and len(d.current_url.split("/")[4]) > 1)
-            req = [r for r in driver.requests if "maps/rpc/locationsharing" in r.url][-1]
-            body = decode(req.response.body, req.response.headers.get("Content-Encoding", "identity"))
-            return req.url, body
+            rpc_reqs = [r for r in driver.requests if "maps/rpc/locationsharing" in r.url and r.response]
+            if rpc_reqs:
+                req = rpc_reqs[-1]
+                body = decode(req.response.body, req.response.headers.get("Content-Encoding", "identity"))
+                return req.url, body
+            return _extract_rpc_url_and_fetch(driver.current_url)
         finally:
             driver.quit()

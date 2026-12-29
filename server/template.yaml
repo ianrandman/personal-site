@@ -41,8 +41,8 @@ Resources:
       TableName: personal-site-data
       BillingMode: PROVISIONED
       ProvisionedThroughput:
-        ReadCapacityUnits: 5
-        WriteCapacityUnits: 5
+        ReadCapacityUnits: 20
+        WriteCapacityUnits: 15
       AttributeDefinitions:
         - AttributeName: PK
           AttributeType: S
@@ -68,7 +68,7 @@ Resources:
             ProjectionType: ALL
           ProvisionedThroughput:
             ReadCapacityUnits: 5
-            WriteCapacityUnits: 5
+            WriteCapacityUnits: 10
 
   BackendLogGroup:
     Type: AWS::Logs::LogGroup

@@ -202,3 +202,64 @@ def test_resolve_google_share_link_http_mocked(monkeypatch: pytest.MonkeyPatch):
     assert "!1s123456789!2sAbCdEf%3D%3D" in inner_url
     assert body == rpc_resp.content
 
+
+def test_dynamo_store_read_cache_and_invalidation():
+    from unittest.mock import MagicMock
+    from store import DynamoStore
+
+    store = DynamoStore.__new__(DynamoStore)
+    store.table_name = "mock-table"
+    store._cache_ttl = 300.0
+    store._cache = {}
+    mock_table = MagicMock()
+    mock_table.query.return_value = {
+        "Items": [
+            {
+                "PK": "RIDE#tri-state-loop",
+                "SK": "ACT#1596800000#123",
+                "GSI1PK": "ACT#123",
+                "GSI1SK": "META",
+                "id": 123,
+                "name": "Day 1",
+                "description": "Test",
+                "distance": 1000,
+                "total_elevation_gain": 50,
+                "moving_time": "1:00:00",
+                "elapsed_time": "1:10:00",
+                "start_latlng": "[40.0, -74.0]",
+                "end_latlng": "[40.1, -74.1]",
+                "start_date": 1596800000,
+                "ride_codename": "tri-state-loop",
+            }
+        ]
+    }
+    store._table = mock_table
+
+    first = store.get_activities("tri-state-loop")
+    second = store.get_activities("tri-state-loop")
+    assert first == second
+    assert mock_table.query.call_count == 1  # served from cache
+
+    store.put_activity(
+        {
+            "id": 123,
+            "name": "Day 1",
+            "description": "Updated",
+            "distance": 1000.0,
+            "total_elevation_gain": 50.0,
+            "moving_time": "1:00:00",
+            "elapsed_time": "1:10:00",
+            "start_latlng": "[40.0, -74.0]",
+            "end_latlng": "[40.1, -74.1]",
+            "start_date": 1596800000,
+            "ride_codename": "tri-state-loop",
+            "polyline": "",
+            "summary_polyline": "",
+            "media": [],
+        }
+    )
+    store.get_activities("tri-state-loop")
+    # 1 initial query + 1 lookup inside put_activity + 1 post-invalidation query
+    assert mock_table.query.call_count == 3
+
+
