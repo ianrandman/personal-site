@@ -263,3 +263,47 @@ def test_dynamo_store_read_cache_and_invalidation():
     assert mock_table.query.call_count == 3
 
 
+def test_gzip_and_cache_control_headers():
+    import base64
+    import gzip
+
+    # Large /strava response through Mangum must gzip cleanly
+    ev = _make_function_url_event(
+        "GET",
+        "/strava",
+        "get_all=True&ride_codename=florida-to-alaska",
+        headers={"host": "example.lambda-url.us-east-1.on.aws", "accept-encoding": "gzip"},
+    )
+    resp = lambda_handler.handler(ev, None)
+    assert resp["statusCode"] == 200
+    headers_lower = {k.lower(): v for k, v in resp["headers"].items()}
+    assert headers_lower.get("content-encoding") == "gzip"
+    assert headers_lower.get("cache-control") == (
+        "public, max-age=300, s-maxage=86400, stale-while-revalidate=60"
+    )
+    raw = base64.b64decode(resp["body"]) if resp.get("isBase64Encoded") else resp["body"].encode()
+    decoded = json.loads(gzip.decompress(raw).decode("utf-8"))
+    assert isinstance(decoded, list) and len(decoded) > 50
+
+    client = TestClient(app_module.create_app(SqliteStore()))
+    assert client.get("/health").headers["cache-control"] == "no-store"
+    assert (
+        client.get("/rides?ride_codename=florida-to-alaska").headers["cache-control"]
+        == "public, max-age=300, s-maxage=3600"
+    )
+    assert (
+        client.get("/location?do_refresh=False&ride_codename=florida-to-alaska").headers[
+            "cache-control"
+        ]
+        == "public, max-age=30, s-maxage=60"
+    )
+    assert (
+        client.get("/location?do_refresh=True&ride_codename=florida-to-alaska").headers[
+            "cache-control"
+        ]
+        == "no-store"
+    )
+    admin_resp = client.post("/admin", json={"request_type": "unknown", "password": "wrong"})
+    assert admin_resp.headers["cache-control"] == "no-store"
+
+

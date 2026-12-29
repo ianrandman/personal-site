@@ -8,7 +8,8 @@
 flowchart LR
   User["Browser (www.ianrandman.com)"] --> Amplify["Amplify Gen 3 Basic ($0/mo)\nCloudFront CDN + Cloudflare Free DNS\nReact SPA + KMLs + Resume PDF"]
   Apex["ianrandman.com"] -->|301 redirect| User
-  User -->|HTTPS JSON API| FnUrl["Lambda Function URL\n(AuthType: NONE, CORS)"]
+  User -->|HTTPS JSON API (GZip + Cache-Control)| ApiCF["CloudFront API Cache\napi.ianrandman.com (E3SJK1PURT3F8W)"]
+  ApiCF -->|origin fetch on miss| FnUrl["Lambda Function URL\n(AuthType: NONE, CORS)"]
   FnUrl --> Lambda["AWS Lambda: personal-site-backend\nFastAPI + Mangum\npython3.14 / arm64 / 512 MB / 300s"]
   Scheduler["EventBridge Scheduler\nrate(5 minutes)"] -->|direct invoke warm-up| Lambda
   Lambda --> DDB["DynamoDB: personal-site-data\n20 RCU / 15 WCU + GSI1 5 RCU / 10 WCU\n(25/25 Always-Free cap)"]
@@ -30,8 +31,9 @@ flowchart LR
 | **Domain Registrar** | Route 53 Domains `ianrandman.com` | Registration only (`ACTIVE`, auto-renew on; legacy $0.50/mo hosted zone `Z10001923VSJU3QALG7KO` deleted) |
 | **Backend Stack** | CloudFormation `personal-site-backend` | Defined in [server/template.yaml](../server/template.yaml) |
 | **Budgets Stack** | CloudFormation `personal-site-budgets` | Defined in [infra/budgets.yaml](../infra/budgets.yaml); `$1/mo` zero-spend (`ACTUAL > $0.01`, `ACTUAL > $1`, `FORECASTED > $1`) + `$20/yr` total (`ACTUAL > $17`, `ACTUAL > $20`, `FORECASTED > $20`) monitoring-only alerts ($0/mo) |
-| **Backend Lambda** | `personal-site-backend` | `python3.14`, `arm64`, `512 MB`, `300s` timeout, ~3.98 MB zip |
-| **Backend Function URL** | `https://seklmtsivdbuy4m7ne5vl463qa0tqavh.lambda-url.us-east-1.on.aws/` | CORS scoped to site & local dev origins |
+| **Backend Lambda** | `personal-site-backend` | `python3.14`, `arm64`, `512 MB`, `300s` timeout, ~3.99 MB zip (`GZipMiddleware` + `Cache-Control`) |
+| **Backend Function URL** | `https://seklmtsivdbuy4m7ne5vl463qa0tqavh.lambda-url.us-east-1.on.aws/` | Origin for CloudFront; CORS scoped to site & local dev origins |
+| **API CloudFront CDN** | `https://api.ianrandman.com/` (`E3SJK1PURT3F8W`) | `d2yh8z3m10gzhz.cloudfront.net`, HTTP/2+3, `PriceClass_All`, ACM cert `f327ece3-...`, SSM param `/personal-site/api-distribution-id`, auto-invalidates `/*` on `/admin` writes |
 | **Warm-Up Schedule** | `personal-site-backend-warmup` | `rate(5 minutes)`, sends `{"source": "aws.scheduler"}` (~2 ms) |
 | **DynamoDB Table** | `personal-site-data` | Provisioned `20 RCU / 15 WCU` + `GSI1` `5 RCU / 10 WCU` (`25/25` total) |
 | **Lambda Log Group** | `/aws/lambda/personal-site-backend` | `14`-day retention |
@@ -43,6 +45,7 @@ flowchart LR
 |---|---|---|---|
 | **Amplify Gen 3** | Basic plan | 100 GB transfer, 1M CDN req/mo | Hard cap — pauses instead of billing overages |
 | **Lambda** | `arm64`, 512 MB, no VPC | 1M req + 400,000 GB-s/mo | Warm-up uses ~8,640 req/mo (~0.9%) & ~43 GB-s/mo (~0.01%) |
+| **CloudFront (API)** | `PriceClass_All`, HTTP/2+3 | 1 TB transfer + 10M req + 1,000 invalidation paths/mo | Pay-as-you-go above Free Tier (guarded by `$1/mo` budget alert) |
 | **DynamoDB** | Provisioned `25 RCU / 25 WCU` total | 25 GB + 25 RCU + 25 WCU Always Free | Hard-capped at 25/25; retries throttle gracefully instead of billing |
 | **EventBridge Scheduler** | `rate(5 minutes)` | 14M invocations/mo | Uses ~8,640/mo (~0.06%) |
 | **CloudWatch Logs** | 14-day retention | 5 GB ingestion + 5 GB storage | Keeps <10 MB stored |
@@ -129,3 +132,4 @@ uv run --no-project --python 3.11 --with fastapi --with mangum --with requests -
 6. **Bulk Strava imports:** `POST /admin` (`fetch_new_strava_activities`) writes all new rides using DynamoDB throttling backoff (`Timeout: 300s`), then dispatches `rebuild-sitemap.yml` **once** after the full batch completes (and skips if `added == 0`).
 7. **Security fixes vs legacy Flask backend:** Removed `eval()` RCE on `/location?do_refresh=`, fixed `bool("False") == True` on `/strava`, and switched admin password checks to `hmac.compare_digest`.
 8. **Warm-up ping uses direct invoke:** EventBridge Scheduler invokes Lambda directly with `{"source": "aws.scheduler"}` (~2 ms short-circuit before FastAPI) — no dedicated public ping endpoint needed (`GET /health` exists for manual HTTP checks).
+9. **API caching & compression:** `GZipMiddleware(minimum_size=500)` compresses `/strava` list responses (~337 KB → ~119 KB). `Cache-Control` headers set `s-maxage=86400` on `/strava`, `s-maxage=3600` on `/rides`, `s-maxage=60` on `/location?do_refresh=False`, and `no-store` on `/health`, `/location?do_refresh=True`, and `POST /admin`. CloudFront (`api.ianrandman.com`) caches `GET`/`HEAD` responses per query string using `AllViewerExceptHostHeader` (`b689b0a8-53d0-40ab-baf2-68738e2966ac`), overrides CORS cleanly via `ApiResponseHeadersPolicy`, and auto-invalidates `/*` on `/admin` writes via `server/util/cloudfront_invalidator.py`.

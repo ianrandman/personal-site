@@ -5,8 +5,9 @@ import os
 import traceback
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 
+from util.cloudfront_invalidator import invalidate_api_cache
 from util.common import is_running_in_lambda
 from util.github_dispatch import dispatch_workflow
 from util.location_service import (
@@ -34,7 +35,8 @@ def _get_admin_password() -> str:
 
 
 @router.post("/admin")
-async def post_admin(request: Request) -> dict[str, Any]:
+async def post_admin(request: Request, response: Response) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
     active_store: DataStore = request.app.state.store
     content = await request.json()
     if not isinstance(content, dict):
@@ -66,24 +68,35 @@ async def post_admin(request: Request) -> dict[str, Any]:
 
             active_store.upsert_location_url(ride_codename, share_url, inner_link=inner_url)
             update_location_from_response(active_store, body, share_url, str(ride_codename))
-            return {"success": True}
+            result: dict[str, Any] = {"success": True}
+            if is_running_in_lambda():
+                inv_ok, _ = invalidate_api_cache(["/*"])
+                result["cache_invalidated"] = inv_ok
+            return result
 
         if request_type == "update_location_zoleo":
             target_ride = str(ride_codename) if ride_codename else "florida-to-alaska"
             update_location_zoleo(active_store, str(update_location_zoleo_msg), target_ride)
-            return {"success": True}
+            result = {"success": True}
+            if is_running_in_lambda():
+                inv_ok, _ = invalidate_api_cache(["/*"])
+                result["cache_invalidated"] = inv_ok
+            return result
 
         if request_type == "fetch_new_strava_activities":
             if not ride_codename:
                 return {"success": False, "reason": "no ride codename supplied"}
             added = fetch_new_strava_activities(active_store, str(ride_codename))
-            result: dict[str, Any] = {"success": True, "added": added}
+            result = {"success": True, "added": added}
             if is_running_in_lambda() and added > 0:
+                inv_ok, _ = invalidate_api_cache(["/*"])
+                result["cache_invalidated"] = inv_ok
                 ok, detail = dispatch_workflow("rebuild-sitemap.yml")
                 result["sitemap_rebuild_triggered"] = ok
                 if not ok:
                     result["sitemap_rebuild_detail"] = detail
             elif is_running_in_lambda():
+                result["cache_invalidated"] = False
                 result["sitemap_rebuild_triggered"] = False
             return result
 
@@ -91,7 +104,11 @@ async def post_admin(request: Request) -> dict[str, Any]:
             if not strava_activity_id:
                 return {"success": False, "reason": "no strava activity id supplied"}
             update_strava_activity(active_store, strava_activity_id)
-            return {"success": True}
+            result = {"success": True}
+            if is_running_in_lambda():
+                inv_ok, _ = invalidate_api_cache(["/*"])
+                result["cache_invalidated"] = inv_ok
+            return result
 
         if request_type == "delete_strava_activity":
             if not strava_activity_id:
@@ -102,6 +119,8 @@ async def post_admin(request: Request) -> dict[str, Any]:
                 return {"success": False, "reason": f"activity {aid} not found"}
             result = {"success": True}
             if is_running_in_lambda():
+                inv_ok, _ = invalidate_api_cache(["/*"])
+                result["cache_invalidated"] = inv_ok
                 ok, detail = dispatch_workflow("rebuild-sitemap.yml")
                 result["sitemap_rebuild_triggered"] = ok
                 if not ok:
@@ -116,6 +135,8 @@ async def post_admin(request: Request) -> dict[str, Any]:
                 return {"success": False, "reason": "no activity found to delete"}
             result = {"success": True, "deleted_id": deleted_item["id"]}
             if is_running_in_lambda():
+                inv_ok, _ = invalidate_api_cache(["/*"])
+                result["cache_invalidated"] = inv_ok
                 ok, detail = dispatch_workflow("rebuild-sitemap.yml")
                 result["sitemap_rebuild_triggered"] = ok
                 if not ok:

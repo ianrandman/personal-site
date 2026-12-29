@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from util.rides_config import RIDES
 
@@ -10,7 +10,11 @@ router = APIRouter()
 
 
 @router.get("/rides")
-def get_ride_status(ride_codename: str | None = Query(default=None)) -> dict[str, bool]:
+def get_ride_status(
+    response: Response,
+    ride_codename: str | None = Query(default=None),
+) -> dict[str, bool]:
+    response.headers["Cache-Control"] = "public, max-age=300, s-maxage=3600"
     if not ride_codename or ride_codename not in RIDES:
         return {"is_current": False}
     local_tz = datetime.now().astimezone().tzinfo

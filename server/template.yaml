@@ -32,7 +32,15 @@ Parameters:
   AllowedOrigins:
     Type: CommaDelimitedList
     Default: https://www.ianrandman.com,https://personal-site-eyluim.amplify.app,https://preview-bogb--personal-site-eyluim.amplify.app,http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:8080,http://localhost:8080
-    Description: Allowed CORS origins for the Lambda Function URL
+    Description: Allowed CORS origins for the Lambda Function URL and CloudFront API
+  ApiDomainName:
+    Type: String
+    Default: api.ianrandman.com
+    Description: Custom domain name for the CloudFront API distribution
+  ApiCertificateArn:
+    Type: String
+    Default: arn:aws:acm:us-east-1:473974918485:certificate/f327ece3-b118-42e9-9c77-6661ec5bc439
+    Description: Issued ACM certificate ARN in us-east-1 for ApiDomainName
 
 Resources:
   DataTable:
@@ -251,6 +259,116 @@ Resources:
                   - !Sub "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/personal-site"
                   - !Sub "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/personal-site/*"
 
+  ApiCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub "${AWS::StackName}-api-cache-policy"
+        Comment: Respect origin Cache-Control headers and include all query strings
+        MinTTL: 0
+        DefaultTTL: 0
+        MaxTTL: 86400
+        ParametersInCacheKeyAndForwardedToOrigin:
+          CookiesConfig:
+            CookieBehavior: none
+          HeadersConfig:
+            HeaderBehavior: none
+          QueryStringsConfig:
+            QueryStringBehavior: all
+          EnableAcceptEncodingGzip: true
+          EnableAcceptEncodingBrotli: true
+
+  ApiResponseHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "${AWS::StackName}-api-cors-policy"
+        Comment: CORS response headers for personal-site API
+        CorsConfig:
+          AccessControlAllowCredentials: false
+          AccessControlAllowHeaders:
+            Items:
+              - content-type
+              - authorization
+          AccessControlAllowMethods:
+            Items:
+              - GET
+              - HEAD
+              - OPTIONS
+              - POST
+          AccessControlAllowOrigins:
+            Items: !Ref AllowedOrigins
+          AccessControlMaxAgeSec: 86400
+          OriginOverride: true
+
+  ApiDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: Global edge cache for personal-site FastAPI Lambda backend
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_All
+        Aliases:
+          - !Ref ApiDomainName
+        ViewerCertificate:
+          AcmCertificateArn: !Ref ApiCertificateArn
+          SslSupportMethod: sni-only
+          MinimumProtocolVersion: TLSv1.2_2021
+        Origins:
+          - Id: LambdaFunctionUrlOrigin
+            DomainName: !Select [2, !Split ["/", !GetAtt BackendFunctionUrl.FunctionUrl]]
+            CustomOriginConfig:
+              HTTPSPort: 443
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols:
+                - TLSv1.2
+        DefaultCacheBehavior:
+          TargetOriginId: LambdaFunctionUrlOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+            - PUT
+            - PATCH
+            - POST
+            - DELETE
+          CachedMethods:
+            - GET
+            - HEAD
+          Compress: true
+          CachePolicyId: !Ref ApiCachePolicy
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          ResponseHeadersPolicyId: !Ref ApiResponseHeadersPolicy
+
+  ApiDistributionIdParam:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /personal-site/api-distribution-id
+      Type: String
+      Value: !Ref ApiDistribution
+      Description: CloudFront distribution ID for API cache invalidation
+
+  BackendCloudFrontInvalidationPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: BackendCloudFrontInvalidation
+      Roles:
+        - !Ref BackendFunctionRole
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - ssm:GetParameter
+            Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/personal-site/api-distribution-id"
+          - Effect: Allow
+            Action:
+              - cloudfront:CreateInvalidation
+            Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${ApiDistribution}"
+
 Outputs:
   BackendFunctionUrl:
     Description: HTTPS Lambda Function URL for the FastAPI backend
@@ -264,3 +382,12 @@ Outputs:
   GitHubActionsRoleArn:
     Description: IAM role ARN for GitHub Actions OIDC workflows
     Value: !GetAtt GitHubActionsRole.Arn
+  ApiCloudFrontDomain:
+    Description: CloudFront distribution domain name for the API
+    Value: !GetAtt ApiDistribution.DomainName
+  ApiDistributionId:
+    Description: CloudFront distribution ID for the API
+    Value: !Ref ApiDistribution
+  ApiCustomUrl:
+    Description: Custom HTTPS URL for the CloudFront-fronted API
+    Value: !Sub "https://${ApiDomainName}/"
