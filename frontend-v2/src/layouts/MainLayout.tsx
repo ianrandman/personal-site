@@ -27,16 +27,19 @@ export default function MainLayout({
   useEffect(() => {
     const canonicalLink = document.querySelector('link[rel="canonical"]');
     if (canonicalLink) {
-      canonicalLink.setAttribute('href', window.location.href);
+      canonicalLink.setAttribute('href', `https://www.ianrandman.com${pathname}`);
     }
   }, [pathname]);
 
   const pageTitle = title ? `${title} | Ian Randman` : 'Ian Randman';
+  const isNonProdHost =
+    typeof window !== 'undefined' && window.location.hostname !== 'www.ianrandman.com';
 
   return (
     <>
       <title>{pageTitle}</title>
       <meta name="description" content={description} />
+      {isNonProdHost ? <meta name="robots" content="noindex, nofollow" /> : null}
       <div id="wrapper">
         <Navigation />
         <div id="main">{children}</div>
