@@ -12,7 +12,7 @@ const BACKEND_URL =
   process.env.SITEMAP_BACKEND_URL ||
   (envBackendUrl && !/127\.0\.0\.1|localhost/.test(envBackendUrl)
     ? envBackendUrl
-    : 'https://seklmtsivdbuy4m7ne5vl463qa0tqavh.lambda-url.us-east-1.on.aws');
+    : 'https://api.ianrandman.com');
 
 function escapeXml(str) {
   return String(str)
