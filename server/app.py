@@ -189,11 +189,13 @@ def create_app(store: DataStore | None = None) -> FastAPI:
                     return {"success": False, "reason": "no ride codename supplied"}
                 added = fetch_new_strava_activities(active_store, str(ride_codename))
                 result: dict[str, Any] = {"success": True, "added": added}
-                if is_running_in_lambda():
+                if is_running_in_lambda() and added > 0:
                     ok, detail = dispatch_workflow("rebuild-sitemap.yml")
                     result["sitemap_rebuild_triggered"] = ok
                     if not ok:
                         result["sitemap_rebuild_detail"] = detail
+                elif is_running_in_lambda():
+                    result["sitemap_rebuild_triggered"] = False
                 return result
 
             if request_type == "update_strava_activity":

@@ -118,7 +118,7 @@ Resources:
       Architectures:
         - arm64
       MemorySize: 512
-      Timeout: 30
+      Timeout: 300
       Handler: lambda_handler.handler
       Role: !GetAtt BackendFunctionRole.Arn
       LoggingConfig:

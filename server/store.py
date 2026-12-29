@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+import time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Protocol
@@ -470,10 +471,30 @@ class DynamoStore:
         region_name: str | None = None,
     ) -> None:
         import boto3  # type: ignore
+        from botocore.config import Config  # type: ignore
 
         self.table_name = table_name or os.environ["DYNAMODB_TABLE_NAME"]
-        self._ddb = boto3.resource("dynamodb", region_name=region_name)
+        cfg = Config(retries={"max_attempts": 10, "mode": "adaptive"})
+        self._ddb = boto3.resource("dynamodb", region_name=region_name, config=cfg)
         self._table = self._ddb.Table(self.table_name)
+
+    def _put_item_with_retry(self, item: dict[str, Any]) -> None:
+        from botocore.exceptions import ClientError  # type: ignore
+
+        ddb_item = _to_ddb(item)
+        delay = 0.4
+        for _ in range(10):
+            try:
+                self._table.put_item(Item=ddb_item)
+                return
+            except ClientError as exc:
+                code = exc.response.get("Error", {}).get("Code", "")
+                if code in ("ProvisionedThroughputExceededException", "ThrottlingException"):
+                    time.sleep(delay)
+                    delay = min(delay * 1.5, 6.0)
+                    continue
+                raise
+        raise RuntimeError("Exceeded DynamoDB write retries")
 
     def _query_ride_activities(
         self,
@@ -631,7 +652,7 @@ class DynamoStore:
         existing = self._find_activity_item_by_id(activity_id)
         if existing and (existing["PK"] != item["PK"] or existing["SK"] != item["SK"]):
             self._table.delete_item(Key={"PK": existing["PK"], "SK": existing["SK"]})
-        self._table.put_item(Item=_to_ddb(item))
+        self._put_item_with_retry(item)
 
     def delete_activity(self, activity_id: int) -> bool:
         existing = self._find_activity_item_by_id(activity_id)
