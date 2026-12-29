@@ -95,7 +95,7 @@ uv run --no-project --python 3.11 --with boto3 --with "botocore[crt]" --with pyy
 ```
 
 ### Run Backend Locally (Uses `server/database.db` + `server/sensitive_info.yml`)
-When `DYNAMODB_TABLE_NAME` / `STORAGE_BACKEND=dynamodb` is not set, FastAPI automatically uses `SqliteStore`, enables local `CORSMiddleware`, and mounts `server/static/` at `/static`.
+When `DYNAMODB_TABLE_NAME` / `STORAGE_BACKEND=dynamodb` is not set, FastAPI automatically uses `SqliteStore` and enables local `CORSMiddleware`. (Static assets live solely in `public/` and are served by Vite locally / Amplify CloudFront CDN in production.)
 
 ```powershell
 cd server

@@ -59,3 +59,7 @@ nohup.out
 # Lambda / SAM build artifacts
 server/.build/
 .aws-sam/
+
+# Local uncompressed photo originals & TypeScript build cache
+public/images/ride_images/full_quality/
+*.tsbuildinfo
