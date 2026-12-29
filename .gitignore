@@ -53,3 +53,9 @@ build/
 
 # Nohup
 nohup.out
+
+.amplify-*-snapshot.json
+
+# Lambda / SAM build artifacts
+server/.build/
+.aws-sam/

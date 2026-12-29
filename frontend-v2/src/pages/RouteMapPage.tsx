@@ -15,7 +15,7 @@ import MainLayout from '../layouts/MainLayout';
 import RideMap, { type RideMapContext } from '../components/RideMap';
 import RideStatsBar from '../components/RideStatsBar';
 import type { Ride } from '../data/rides';
-import { assetUrl, BACKEND_API_BASE_URL, fetchBackend } from '../lib/config';
+import { assetUrl, fetchBackend } from '../lib/config';
 
 interface ActivitySummary {
   id: number;
@@ -71,7 +71,7 @@ async function getKMLStartCoordinates(
   kmlFilename: string,
 ): Promise<[[number, number], [number, number]] | null> {
   try {
-    const response = await fetchBackend(`/static/kmls/${kmlFilename}`);
+    const response = await fetch(assetUrl(`/kmls/${kmlFilename}`));
     if (!response.ok) return null;
     const kmlData = await response.text();
     const parser = new DOMParser();
@@ -442,7 +442,7 @@ export default function RouteMapPage({ ride }: { ride: Ride }) {
         </div>
 
         <RideMap
-          kmlUrl={`${BACKEND_API_BASE_URL}/static/kmls/${ride.codename}.kml`}
+          kmlUrl={assetUrl(`/kmls/${ride.codename}.kml`)}
           onMapReady={handleMapReady}
           hoverLabel={hoverLabel}
           loading={isMapLoading}

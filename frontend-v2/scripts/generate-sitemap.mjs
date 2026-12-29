@@ -12,7 +12,7 @@ const BACKEND_URL =
   process.env.SITEMAP_BACKEND_URL ||
   (envBackendUrl && !/127\.0\.0\.1|localhost/.test(envBackendUrl)
     ? envBackendUrl
-    : 'https://ianrandman.pythonanywhere.com');
+    : 'https://seklmtsivdbuy4m7ne5vl463qa0tqavh.lambda-url.us-east-1.on.aws');
 
 function escapeXml(str) {
   return String(str)
@@ -56,59 +56,65 @@ async function main() {
     { path: '/press', changefreq: 'weekly', priority: 0.3 },
   ];
 
-  const rideRouteChunks = await Promise.all(
-    rides.map(async (ride) => {
-      const response = await fetch(
-        `${BACKEND_URL}/strava?get_all=True&ride_codename=${encodeURIComponent(ride.codename)}`,
+  const fetchWithRetry = async (url, retries = 3) => {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const response = await fetch(url);
+      if (response.ok) return response;
+      if ((response.status === 429 || response.status >= 500) && attempt < retries) {
+        await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+        continue;
+      }
+      return response;
+    }
+  };
+
+  for (const ride of rides) {
+    const response = await fetchWithRetry(
+      `${BACKEND_URL}/strava?get_all=True&ride_codename=${encodeURIComponent(ride.codename)}`,
+    );
+    if (!response.ok) {
+      throw new Error(
+        `Failed to fetch activities for ${ride.codename}: HTTP ${response.status}`,
       );
-      if (!response.ok) {
-        throw new Error(
-          `Failed to fetch activities for ${ride.codename}: HTTP ${response.status}`,
-        );
-      }
-      const activities = await response.json();
-      if (!Array.isArray(activities)) {
-        throw new Error(`Unexpected response payload for ${ride.codename}`);
-      }
+    }
+    const activities = await response.json();
+    if (!Array.isArray(activities)) {
+      throw new Error(`Unexpected response payload for ${ride.codename}`);
+    }
 
-      const lastActivity = activities[activities.length - 1];
-      const rideLastMod = lastActivity
-        ? new Date(lastActivity.start_date * 1000).toISOString()
-        : new Date(`${ride.startDate}-01`).toISOString();
+    const lastActivity = activities[activities.length - 1];
+    const rideLastMod = lastActivity
+      ? new Date(lastActivity.start_date * 1000).toISOString()
+      : new Date(`${ride.startDate}-01`).toISOString();
 
-      const activityRoutes = activities.map((activity) => ({
-        path: `/rides/${ride.codename}/blog/${activity.id}`,
-        lastmod: new Date(activity.start_date * 1000).toISOString(),
+    const activityRoutes = activities.map((activity) => ({
+      path: `/rides/${ride.codename}/blog/${activity.id}`,
+      lastmod: new Date(activity.start_date * 1000).toISOString(),
+      changefreq: 'weekly',
+      priority: 0.45,
+    }));
+
+    routes.push(
+      ...activityRoutes,
+      {
+        path: `/rides/${ride.codename}`,
+        lastmod: rideLastMod,
+        changefreq: 'daily',
+        priority: 0.75,
+      },
+      {
+        path: `/rides/${ride.codename}/blog`,
+        lastmod: rideLastMod,
+        changefreq: 'daily',
+        priority: 0.55,
+      },
+      {
+        path: `/rides/${ride.codename}/route-map`,
+        lastmod: rideLastMod,
         changefreq: 'weekly',
-        priority: 0.45,
-      }));
-
-      return [
-        ...activityRoutes,
-        {
-          path: `/rides/${ride.codename}`,
-          lastmod: rideLastMod,
-          changefreq: 'daily',
-          priority: 0.75,
-        },
-        {
-          path: `/rides/${ride.codename}/blog`,
-          lastmod: rideLastMod,
-          changefreq: 'daily',
-          priority: 0.55,
-        },
-        {
-          path: `/rides/${ride.codename}/route-map`,
-          lastmod: rideLastMod,
-          changefreq: 'weekly',
-          priority: 0.5,
-        },
-      ];
-    }),
-  );
-
-  for (const chunk of rideRouteChunks) {
-    routes.push(...chunk);
+        priority: 0.5,
+      },
+    );
   }
 
   const xml = serializeSitemap(routes);

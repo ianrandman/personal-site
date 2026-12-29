@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import MainLayout from '../layouts/MainLayout';
-import { BACKEND_API_BASE_URL } from '../lib/config';
+import { assetUrl } from '../lib/config';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerSrc;
 
 export default function ResumePage() {
-  const resumeUrl = `${BACKEND_API_BASE_URL}/static/ian_randman_resume.pdf`;
+  const resumeUrl = assetUrl('/ian_randman_resume.pdf');
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(0);

@@ -22,7 +22,7 @@ import RideMap, { type RideMapContext } from '../components/RideMap';
 import RideStatsBar from '../components/RideStatsBar';
 import NotFoundPage from './NotFoundPage';
 import type { Ride } from '../data/rides';
-import { assetUrl, BACKEND_API_BASE_URL, fetchBackend } from '../lib/config';
+import { assetUrl, fetchBackend } from '../lib/config';
 
 interface StravaMedia {
   order_num: number;
@@ -624,7 +624,7 @@ export default function BlogPage({ ride }: { ride: Ride }) {
               <div className="ridden-line" /> Current Activity Route
             </div>
             <RideMap
-              kmlUrl={`${BACKEND_API_BASE_URL}/static/kmls/${ride.codename}.kml`}
+              kmlUrl={assetUrl(`/kmls/${ride.codename}.kml`)}
               showPhotosToggle
               hideWhileLoading
               loading={isMapLoading}

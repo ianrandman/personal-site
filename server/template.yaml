@@ -1,0 +1,266 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Personal site FastAPI backend on AWS Lambda with DynamoDB and EventBridge Scheduler (Always-Free Tier)
+
+Parameters:
+  AdminPassword:
+    Type: String
+    NoEcho: true
+    Description: Admin endpoint password
+  StravaClientId:
+    Type: String
+    NoEcho: true
+    Description: Strava OAuth client ID
+  StravaClientSecret:
+    Type: String
+    NoEcho: true
+    Description: Strava OAuth client secret
+  GitHubActionsToken:
+    Type: String
+    NoEcho: true
+    Description: Fine-grained GitHub PAT scoped to Actions read/write on this repository
+  GitHubRepo:
+    Type: String
+    Default: ianrandman/personal-site
+    Description: GitHub repository in owner/name format
+  LambdaRuntime:
+    Type: String
+    Default: python3.14
+    AllowedValues:
+      - python3.14
+      - python3.13
+    Description: Python Lambda runtime version
+  AllowedOrigins:
+    Type: CommaDelimitedList
+    Default: https://www.ianrandman.com,https://personal-site-eyluim.amplify.app,https://preview-bogb--personal-site-eyluim.amplify.app,http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:8080,http://localhost:8080
+    Description: Allowed CORS origins for the Lambda Function URL
+
+Resources:
+  DataTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: personal-site-data
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+          ProvisionedThroughput:
+            ReadCapacityUnits: 5
+            WriteCapacityUnits: 5
+
+  BackendLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/personal-site-backend
+      RetentionInDays: 14
+
+  BackendFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: personal-site-backend-lambda-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: BackendLogsAndDynamoDB
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "${BackendLogGroup.Arn}:*"
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Query
+                  - dynamodb:BatchWriteItem
+                Resource:
+                  - !GetAtt DataTable.Arn
+                  - !Sub "${DataTable.Arn}/index/*"
+
+  BackendFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: personal-site-backend
+      Description: FastAPI backend for personal-site (Always-Free Tier)
+      Runtime: !Ref LambdaRuntime
+      Architectures:
+        - arm64
+      MemorySize: 512
+      Timeout: 30
+      Handler: lambda_handler.handler
+      Role: !GetAtt BackendFunctionRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref BackendLogGroup
+      Environment:
+        Variables:
+          STORAGE_BACKEND: dynamodb
+          DYNAMODB_TABLE_NAME: !Ref DataTable
+          ADMIN_PASSWORD: !Ref AdminPassword
+          STRAVA_CLIENT_ID: !Ref StravaClientId
+          STRAVA_CLIENT_SECRET: !Ref StravaClientSecret
+          GITHUB_ACTIONS_TOKEN: !Ref GitHubActionsToken
+          GITHUB_REPO: !Ref GitHubRepo
+      Code:
+        ZipFile: |
+          def handler(event, context):
+              return {"statusCode": 200, "body": "placeholder"}
+
+  BackendFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt BackendFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins: !Ref AllowedOrigins
+        AllowMethods:
+          - GET
+          - POST
+        AllowHeaders:
+          - content-type
+          - authorization
+        MaxAge: 86400
+
+  BackendFunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref BackendFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  BackendFunctionUrlInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref BackendFunction
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+  WarmUpSchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: personal-site-backend-warmup-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: InvokeBackendLambda
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt BackendFunction.Arn
+
+  WarmUpSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: personal-site-backend-warmup
+      Description: Keeps the personal-site FastAPI Lambda execution environment warm
+      ScheduleExpression: rate(5 minutes)
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      State: ENABLED
+      Target:
+        Arn: !GetAtt BackendFunction.Arn
+        RoleArn: !GetAtt WarmUpSchedulerRole.Arn
+        Input: '{"source": "aws.scheduler"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      ThumbprintList:
+        - 6938fd4d98bab03faadb97b34396831e3780aea1
+        - 1c58a3a8518e8759bf075b76b750d4f2df264fcd
+
+  GitHubActionsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: personal-site-github-actions-role
+      Description: Role assumed by GitHub Actions on main for sitemap rebuilds and location share resolution
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOidcProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubRepo}:ref:refs/heads/main"
+      Policies:
+        - PolicyName: GitHubActionsDynamoAndAmplify
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                Resource: !GetAtt DataTable.Arn
+              - Effect: Allow
+                Action:
+                  - amplifygen3:*
+                Resource:
+                  - !Sub "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/personal-site"
+                  - !Sub "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/personal-site/*"
+
+Outputs:
+  BackendFunctionUrl:
+    Description: HTTPS Lambda Function URL for the FastAPI backend
+    Value: !GetAtt BackendFunctionUrl.FunctionUrl
+  BackendFunctionName:
+    Description: Deployed Lambda function name
+    Value: !Ref BackendFunction
+  DataTableName:
+    Description: DynamoDB table name
+    Value: !Ref DataTable
+  GitHubActionsRoleArn:
+    Description: IAM role ARN for GitHub Actions OIDC workflows
+    Value: !GetAtt GitHubActionsRole.Arn
