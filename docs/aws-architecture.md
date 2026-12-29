@@ -29,6 +29,7 @@ flowchart LR
 | **DNS (Cloudflare Free)** | `ianrandman.com` (zone `bfb9c9cdd9386f3886e0228e82e0067f`) | $0/mo, `active`, 10 DNS-only records (site, apex redirect, ACM/Amplify validation, Google verification, SPF/DKIM/DMARC anti-spoofing); NS: `adel.ns.cloudflare.com` & `venkat.ns.cloudflare.com` |
 | **Domain Registrar** | Route 53 Domains `ianrandman.com` | Registration only (`ACTIVE`, auto-renew on; legacy $0.50/mo hosted zone `Z10001923VSJU3QALG7KO` deleted) |
 | **Backend Stack** | CloudFormation `personal-site-backend` | Defined in [server/template.yaml](../server/template.yaml) |
+| **Budgets Stack** | CloudFormation `personal-site-budgets` | Defined in [infra/budgets.yaml](../infra/budgets.yaml); `$1/mo` zero-spend (`ACTUAL > $0.01`, `ACTUAL > $1`, `FORECASTED > $1`) + `$20/yr` total (`ACTUAL > $17`, `ACTUAL > $20`, `FORECASTED > $20`) monitoring-only alerts ($0/mo) |
 | **Backend Lambda** | `personal-site-backend` | `python3.14`, `arm64`, `512 MB`, `300s` timeout, ~3.98 MB zip |
 | **Backend Function URL** | `https://seklmtsivdbuy4m7ne5vl463qa0tqavh.lambda-url.us-east-1.on.aws/` | CORS scoped to site & local dev origins |
 | **Warm-Up Schedule** | `personal-site-backend-warmup` | `rate(5 minutes)`, sends `{"source": "aws.scheduler"}` (~2 ms) |
