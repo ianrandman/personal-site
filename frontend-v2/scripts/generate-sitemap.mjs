@@ -97,18 +97,6 @@ async function main() {
     routes.push(
       ...activityRoutes,
       {
-        path: `/rides/${ride.codename}`,
-        lastmod: rideLastMod,
-        changefreq: 'daily',
-        priority: 0.75,
-      },
-      {
-        path: `/rides/${ride.codename}/blog`,
-        lastmod: rideLastMod,
-        changefreq: 'daily',
-        priority: 0.55,
-      },
-      {
         path: `/rides/${ride.codename}/route-map`,
         lastmod: rideLastMod,
         changefreq: 'weekly',

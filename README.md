@@ -9,6 +9,7 @@ Live at [www.ianrandman.com](https://www.ianrandman.com).
 - **DNS & Monitoring:** **Cloudflare Free DNS** (`ianrandman.com`), **Route 53 Domains** registration only (`$16/yr`), and **AWS Budgets** monitoring alerts (`infra/budgets.yaml`).
 
 Full architecture, resource IDs, GA4 tracking setup, CI workflows, and operations runbook: **[docs/aws-architecture.md](docs/aws-architecture.md)**.
+Future self-hosted media & geolocation enrichment plan: **[docs/future-media-roadmap.md](docs/future-media-roadmap.md)**.
 
 ## Local Development
 
